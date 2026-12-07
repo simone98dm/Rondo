@@ -37,7 +37,8 @@ final class ConverterSettings {
         isEnabled = defaults.object(forKey: Self.key("enabled")) as? Bool ?? true
         binding = defaults.data(forKey: Self.key("binding")).flatMap { try? JSONDecoder().decode(ModifierBinding.self, from: $0) } ?? .default
         useCustomFolder = defaults.bool(forKey: Self.key("useCustomFolder"))
-        customFolder = defaults.string(forKey: Self.key("customFolder"))
+        customFolder =
+            defaults.string(forKey: Self.key("customFolder"))
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path
         revealOutput = defaults.bool(forKey: Self.key("revealOutput"))
         hasOnboarded = defaults.bool(forKey: Self.key("hasOnboarded"))

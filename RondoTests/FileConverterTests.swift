@@ -1,6 +1,7 @@
 import AppKit
 import RondoCore
 import Testing
+
 @testable import Rondo
 
 @MainActor
@@ -26,7 +27,7 @@ struct FileConverterTests {
         controller.settings.hasOnboarded = true
         controller.apply()
         #expect(controller.isRunning && counts.starts == 1)
-        controller.apply() // idempotent
+        controller.apply()  // idempotent
         #expect(counts.starts == 1)
     }
 
@@ -60,7 +61,7 @@ struct FileConverterTests {
 
     @Test func keysArePrefixedAndLegacyUnprefixedKeysIgnored() {
         let defaults = makeDefaults()
-        defaults.set(true, forKey: "hasOnboarded")   // legacy unprefixed key
+        defaults.set(true, forKey: "hasOnboarded")  // legacy unprefixed key
         defaults.set(["/old"], forKey: "recents")
         let settings = ConverterSettings(defaults: defaults)
         #expect(!settings.hasOnboarded && settings.recents.isEmpty)

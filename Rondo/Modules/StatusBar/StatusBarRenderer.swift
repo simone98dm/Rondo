@@ -13,8 +13,10 @@ enum StatusBarRenderer {
     /// - Parameter tinted: colour segments above the warning threshold. Tinted images can't be
     ///   templates, so they're drawn for the given appearance instead.
     /// - Parameter badges: SF Symbols drawn before the icon for active modes (e.g. Prevent Sleep).
-    static func image(segments: [StatusSegment], style: StatusStyle, icon: NSImage?,
-                      tinted: Bool, appearance: NSAppearance, badges: [String] = []) -> NSImage {
+    static func image(
+        segments: [StatusSegment], style: StatusStyle, icon: NSImage?,
+        tinted: Bool, appearance: NSAppearance, badges: [String] = []
+    ) -> NSImage {
         let usesTint = tinted && segments.contains { $0.level != .normal }
         let slots = segments.map { slotWidth(for: $0, style: style) }
         let badgeImages = badges.compactMap { symbolImage($0, color: usesTint ? .labelColor : .black) }
@@ -33,13 +35,16 @@ enum StatusBarRenderer {
                 }
                 var badgeX = width - iconWidth
                 for badge in badgeImages {
-                    badge.draw(in: NSRect(x: badgeX, y: (height - badge.size.height) / 2,
-                                          width: badge.size.width, height: badge.size.height))
+                    badge.draw(
+                        in: NSRect(
+                            x: badgeX, y: (height - badge.size.height) / 2,
+                            width: badge.size.width, height: badge.size.height))
                     badgeX += badge.size.width + 3
                 }
                 if let icon {
-                    let rect = NSRect(x: width - icon.size.width, y: (height - icon.size.height) / 2,
-                                      width: icon.size.width, height: icon.size.height)
+                    let rect = NSRect(
+                        x: width - icon.size.width, y: (height - icon.size.height) / 2,
+                        width: icon.size.width, height: icon.size.height)
                     tintedIcon(icon, color: usesTint ? .labelColor : .black).draw(in: rect)
                 }
             }
@@ -64,9 +69,10 @@ enum StatusBarRenderer {
         case .labelValue: return textWidth(segment.metric.shortLabel + " ", font: valueFont) + valueWidth
         case .compact: return valueWidth
         case .stacked:
-            return max(textWidth(segment.metric.shortLabel, font: stackedLabelFont),
-                       textWidth(segment.metric.widthTemplate, font: stackedValueFont),
-                       textWidth(segment.value, font: stackedValueFont))
+            return max(
+                textWidth(segment.metric.shortLabel, font: stackedLabelFont),
+                textWidth(segment.metric.widthTemplate, font: stackedValueFont),
+                textWidth(segment.value, font: stackedValueFont))
         }
     }
 
@@ -74,8 +80,10 @@ enum StatusBarRenderer {
         switch style {
         case .iconValue:
             if let symbol = symbolImage(segment.metric.symbol, color: color) {
-                symbol.draw(in: NSRect(x: rect.minX + (symbolSlotWidth - symbol.size.width) / 2, y: (height - symbol.size.height) / 2,
-                                       width: symbol.size.width, height: symbol.size.height))
+                symbol.draw(
+                    in: NSRect(
+                        x: rect.minX + (symbolSlotWidth - symbol.size.width) / 2, y: (height - symbol.size.height) / 2,
+                        width: symbol.size.width, height: symbol.size.height))
             }
             drawText(segment.value, font: valueFont, color: color, at: rect.minX + symbolSlotWidth + symbolGap, in: rect)
         case .labelValue:
@@ -93,13 +101,14 @@ enum StatusBarRenderer {
     }
 
     /// Symbols render wider than their point size (cpu ≈ 14 pt at 11 pt), so the value starts after the widest one.
-    private static let symbolSlotWidth: CGFloat = StatusMetric.allCases
+    private static let symbolSlotWidth: CGFloat =
+        StatusMetric.allCases
         .compactMap { symbolImage($0.symbol, color: .black)?.size.width }
         .max().map { ceil($0) } ?? symbolSize
 
     private static func symbolImage(_ name: String, color: NSColor) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: symbolSize, weight: .medium)
-            .applying(.init(paletteColors: [color, color])) // two-layer symbols (thermometer) need both tinted
+            .applying(.init(paletteColors: [color, color]))  // two-layer symbols (thermometer) need both tinted
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
     }
 

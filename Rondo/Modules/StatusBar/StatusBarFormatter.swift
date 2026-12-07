@@ -82,20 +82,23 @@ nonisolated enum StatusBarFormatter {
         switch metric {
         case .cpu:
             let value = min(100, max(0, snapshot.cpuPercent))
-            return StatusSegment(metric: .cpu, value: String(format: "%.0f%%", value),
-                                 level: UsageLevel(fraction: value / 100),
-                                 spokenValue: String(format: "CPU %.0f percent", value))
+            return StatusSegment(
+                metric: .cpu, value: String(format: "%.0f%%", value),
+                level: UsageLevel(fraction: value / 100),
+                spokenValue: String(format: "CPU %.0f percent", value))
         case .ram:
             let used = Double(snapshot.ramUsed) / gigabyte
             let fraction = snapshot.ramTotal > 0 ? Double(snapshot.ramUsed) / Double(snapshot.ramTotal) : 0
-            return StatusSegment(metric: .ram, value: String(format: "%.1fGB", used),
-                                 level: UsageLevel(fraction: fraction),
-                                 spokenValue: String(format: "memory %.1f gigabytes", used))
+            return StatusSegment(
+                metric: .ram, value: String(format: "%.1fGB", used),
+                level: UsageLevel(fraction: fraction),
+                spokenValue: String(format: "memory %.1f gigabytes", used))
         case .disk:
             let fraction = snapshot.diskTotal > 0 ? Double(snapshot.diskUsed) / Double(snapshot.diskTotal) : 0
-            return StatusSegment(metric: .disk, value: String(format: "%.0f%%", fraction * 100),
-                                 level: UsageLevel(fraction: fraction),
-                                 spokenValue: String(format: "disk %.0f percent used", fraction * 100))
+            return StatusSegment(
+                metric: .disk, value: String(format: "%.0f%%", fraction * 100),
+                level: UsageLevel(fraction: fraction),
+                spokenValue: String(format: "disk %.0f percent used", fraction * 100))
         case .net:
             let rate = formatRate(snapshot.netIn)
             return StatusSegment(metric: .net, value: rate, level: .normal, spokenValue: "download \(rate)")
@@ -103,9 +106,10 @@ nonisolated enum StatusBarFormatter {
             guard let celsius = snapshot.sensors.cpuTemperature else {
                 return StatusSegment(metric: .temp, value: "–", level: .normal, spokenValue: "CPU temperature unavailable")
             }
-            return StatusSegment(metric: .temp, value: formatTemperature(celsius),
-                                 level: UsageLevel(fraction: celsius / maxTemperature),
-                                 spokenValue: String(format: "CPU temperature %.0f degrees", celsius))
+            return StatusSegment(
+                metric: .temp, value: formatTemperature(celsius),
+                level: UsageLevel(fraction: celsius / maxTemperature),
+                spokenValue: String(format: "CPU temperature %.0f degrees", celsius))
         }
     }
 

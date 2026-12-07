@@ -1,11 +1,14 @@
 import AppKit
 import Testing
+
 @testable import Rondo
 
 @MainActor
 struct StatusBarTests {
-    func snapshot(cpu: Double = 12, ramUsed: UInt64 = 8 << 30, ramTotal: UInt64 = 16 << 30,
-                  diskUsed: Int64 = 400, diskTotal: Int64 = 1000, netIn: Double = 3 * 1024) -> SystemSnapshot {
+    func snapshot(
+        cpu: Double = 12, ramUsed: UInt64 = 8 << 30, ramTotal: UInt64 = 16 << 30,
+        diskUsed: Int64 = 400, diskTotal: Int64 = 1000, netIn: Double = 3 * 1024
+    ) -> SystemSnapshot {
         var snap = SystemSnapshot()
         snap.cpuPercent = cpu
         snap.ramUsed = ramUsed
@@ -84,8 +87,9 @@ struct StatusBarTests {
         let segments = StatusBarFormatter.segments(for: snapshot(cpu: 91), metrics: StatusMetric.allCases)
         for style in StatusStyle.allCases {
             for (name, appearance) in [("light", NSAppearance(named: .aqua)!), ("dark", NSAppearance(named: .darkAqua)!)] {
-                let image = StatusBarRenderer.image(segments: segments, style: style, icon: NSImage(named: "MenuIcon"),
-                                                    tinted: true, appearance: appearance)
+                let image = StatusBarRenderer.image(
+                    segments: segments, style: style, icon: NSImage(named: "MenuIcon"),
+                    tinted: true, appearance: appearance)
                 let rep = NSBitmapImageRep(data: image.tiffRepresentation!)!
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("rondo-status-\(style.rawValue)-\(name).png")
                 try rep.representation(using: .png, properties: [:])!.write(to: url)

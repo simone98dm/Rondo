@@ -5,7 +5,7 @@ import SwiftUI
 struct UsageRing: View {
     static let lineWidth: CGFloat = 6
 
-    let fraction: Double // 0–1
+    let fraction: Double  // 0–1
     let label: String
     let symbol: String
     let detail: String
@@ -43,7 +43,7 @@ struct UsageRing: View {
                     .trim(from: 0, to: clamped)
                     .stroke(Theme.color(for: level), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    // ponytail: no easing on live updates; animating every 2 s sample doubled the popover's CPU
+                // ponytail: no easing on live updates; animating every 2 s sample doubled the popover's CPU
                 VStack(spacing: 1) {
                     Image(systemName: symbol)
                         .font(.system(size: size * 0.2))
@@ -66,6 +66,6 @@ struct UsageRing: View {
                 .font(.caption2)
                 .foregroundStyle(Theme.color(for: level))
         }
-        .padding(3) // keeps the popover height unchanged (no scrollbar)
+        .padding(3)  // keeps the popover height unchanged (no scrollbar)
     }
 }

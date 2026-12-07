@@ -2,11 +2,11 @@ import Darwin
 import Foundation
 
 nonisolated struct UsagePoint: Sendable {
-    var cpu: Double      // 0–1
-    var memory: Double   // 0–1
-    var gpu: Double      // 0–1
-    var netIn: Double    // bytes/s
-    var netOut: Double   // bytes/s
+    var cpu: Double  // 0–1
+    var memory: Double  // 0–1
+    var gpu: Double  // 0–1
+    var netIn: Double  // bytes/s
+    var netOut: Double  // bytes/s
 }
 
 @Observable
@@ -76,13 +76,14 @@ final class SystemMonitorService {
         let keepsOldDetails = snap.processes.isEmpty && !snapshot.processes.isEmpty
         snapshot = keepsOldDetails ? Self.merging(snap, detailsFrom: snapshot) : snap
         if !keepsOldDetails { self.groups = groups }
-        history.append(UsagePoint(
-            cpu: snap.cpuPercent / 100,
-            memory: snap.ramFraction,
-            gpu: (snap.sensors.gpuPercent ?? 0) / 100,
-            netIn: snap.netIn,
-            netOut: snap.netOut
-        ))
+        history.append(
+            UsagePoint(
+                cpu: snap.cpuPercent / 100,
+                memory: snap.ramFraction,
+                gpu: (snap.sensors.gpuPercent ?? 0) / 100,
+                netIn: snap.netIn,
+                netOut: snap.netOut
+            ))
         if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
         tickCount += 1
         if tickCount % 5 == 0 { localIP = Self.resolveLocalIP() }
