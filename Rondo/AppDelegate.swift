@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return false }
             return self.popover.isShown || self.systemMonitorWindow.isVisible || !self.launchWindows.isEmpty
         }
+        monitor.needsSensors = { [weak self] in self?.settings.showTemp ?? false }
         settings.onChange = { [weak self] in self?.updateStatusItem() }
         if AppEnvironment.usesDemoData { DemoData.fill(monitor, mole: mole, settings: settings) } else { monitor.start() }
         // UI tests must not install global drag monitors or pop up onboarding

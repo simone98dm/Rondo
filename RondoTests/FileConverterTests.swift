@@ -69,6 +69,18 @@ struct FileConverterTests {
         #expect(defaults.object(forKey: "revealOutput") == nil)
     }
 
+    @Test func wheelOpacityPersistsAndIsClamped() {
+        let defaults = makeDefaults()
+        let settings = ConverterSettings(defaults: defaults)
+        #expect(settings.wheelOpacity == ConverterSettings.defaultWheelOpacity)
+        settings.wheelOpacity = 0.1
+        #expect(settings.wheelOpacity == ConverterSettings.wheelOpacityRange.lowerBound)
+        settings.wheelOpacity = 0.7
+        #expect(ConverterSettings(defaults: defaults).wheelOpacity == 0.7)
+        settings.reset()
+        #expect(settings.wheelOpacity == ConverterSettings.defaultWheelOpacity)
+    }
+
     @Test func recentsAreUniqueAndCapped() {
         let settings = ConverterSettings(defaults: makeDefaults())
         let urls = (0..<15).map { URL(fileURLWithPath: "/tmp/file\($0)") }

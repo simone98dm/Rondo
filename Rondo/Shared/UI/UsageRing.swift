@@ -18,13 +18,16 @@ struct UsageRing: View {
     var body: some View {
         Group {
             if let action {
-                Button(action: action) { content }
-                    .buttonStyle(.rondo)
+                // plain button: clickable but no hover/press highlight
+                Button(action: action) { content.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
                     .accessibilityHint("Shows details")
             } else {
                 content
             }
         }
+        .frame(maxWidth: .infinity)
         .help(detail)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -63,6 +66,6 @@ struct UsageRing: View {
                 .font(.caption2)
                 .foregroundStyle(Theme.color(for: level))
         }
-        .frame(maxWidth: .infinity)
+        .padding(3) // keeps the popover height unchanged (no scrollbar)
     }
 }

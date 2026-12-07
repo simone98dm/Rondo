@@ -18,7 +18,7 @@ struct StatusBarTests {
 
     @Test func formatsEveryMetric() {
         let segments = StatusBarFormatter.segments(for: snapshot(), metrics: StatusMetric.allCases)
-        #expect(segments.map(\.value) == ["12%", "8.0GB", "40%", "3KB/s"])
+        #expect(segments.map(\.value) == ["12%", "8.0GB", "40%", "3KB/s", "–"])
         #expect(segments.allSatisfy { $0.level == .normal })
     }
 
@@ -31,7 +31,16 @@ struct StatusBarTests {
     @Test func clampsAndHandlesMissingTotals() {
         let snap = snapshot(cpu: 140, ramTotal: 0, diskTotal: 0, netIn: -1)
         let values = StatusBarFormatter.segments(for: snap, metrics: StatusMetric.allCases).map(\.value)
-        #expect(values == ["100%", "8.0GB", "0%", "0B/s"])
+        #expect(values == ["100%", "8.0GB", "0%", "0B/s", "–"])
+    }
+
+    @Test func temperatureSegment() {
+        var snap = snapshot()
+        snap.sensors.cpuTemperature = 98
+        let segment = StatusBarFormatter.segment(for: .temp, snapshot: snap)
+        #expect(segment.value.contains("98") && segment.level == .critical)
+        snap.sensors.cpuTemperature = 45
+        #expect(StatusBarFormatter.segment(for: .temp, snapshot: snap).level == .normal)
     }
 
     @Test func accessibilityLabelReadsEveryValue() {
@@ -67,7 +76,7 @@ struct StatusBarTests {
         #expect(settings.visibleMetrics == [.cpu, .net])
         settings.moveMetric(fromOffsets: IndexSet(integer: 3), toOffset: 0)
         #expect(settings.visibleMetrics == [.net, .cpu])
-        #expect(AppSettings.completeOrder([.disk, .disk]) == [.disk, .cpu, .ram, .net])
+        #expect(AppSettings.completeOrder([.disk, .disk]) == [.disk, .cpu, .ram, .net, .temp])
     }
 
     /// Writes every style to the temp folder for a visual check (not an assertion).

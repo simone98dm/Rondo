@@ -8,6 +8,8 @@ final class ConverterSettings {
     static let keyPrefix = "rondo.converter."
     static let recentsLimit = 10
     static let moveFoldersLimit = 5
+    static let wheelOpacityRange: ClosedRange<Double> = 0.5...1
+    static let defaultWheelOpacity = 0.94
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -18,6 +20,14 @@ final class ConverterSettings {
     var customFolder: String { didSet { defaults.set(customFolder, forKey: Self.key("customFolder")) } }
     var revealOutput: Bool { didSet { defaults.set(revealOutput, forKey: Self.key("revealOutput")) } }
     var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Self.key("hasOnboarded")) } }
+    /// Background opacity of the wheels, clamped so labels stay readable.
+    var wheelOpacity: Double {
+        didSet {
+            let clamped = Self.clampOpacity(wheelOpacity)
+            if clamped != wheelOpacity { wheelOpacity = clamped; return }
+            defaults.set(wheelOpacity, forKey: Self.key("wheelOpacity"))
+        }
+    }
     private(set) var recents: [String]
     /// Most recent Move destinations, newest first.
     @ObservationIgnored private(set) var moveFolders: [String]
@@ -31,11 +41,16 @@ final class ConverterSettings {
             ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path
         revealOutput = defaults.bool(forKey: Self.key("revealOutput"))
         hasOnboarded = defaults.bool(forKey: Self.key("hasOnboarded"))
+        wheelOpacity = Self.clampOpacity(defaults.object(forKey: Self.key("wheelOpacity")) as? Double ?? Self.defaultWheelOpacity)
         recents = defaults.stringArray(forKey: Self.key("recents")) ?? []
         moveFolders = defaults.stringArray(forKey: Self.key("moveFolders")) ?? []
     }
 
     static func key(_ name: String) -> String { keyPrefix + name }
+
+    private static func clampOpacity(_ value: Double) -> Double {
+        min(max(value, wheelOpacityRange.lowerBound), wheelOpacityRange.upperBound)
+    }
 
     var outputFolder: URL? { useCustomFolder ? URL(fileURLWithPath: customFolder) : nil }
 
@@ -56,12 +71,13 @@ final class ConverterSettings {
     }
 
     func reset() {
-        ["enabled", "binding", "useCustomFolder", "customFolder", "revealOutput", "hasOnboarded", "recents", "moveFolders"]
+        ["enabled", "binding", "useCustomFolder", "customFolder", "revealOutput", "hasOnboarded", "wheelOpacity", "recents", "moveFolders"]
             .forEach { defaults.removeObject(forKey: Self.key($0)) }
         isEnabled = true
         binding = .default
         useCustomFolder = false
         revealOutput = false
+        wheelOpacity = Self.defaultWheelOpacity
         recents = []
         moveFolders = []
     }

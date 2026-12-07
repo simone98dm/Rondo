@@ -28,6 +28,8 @@ final class SystemMonitorService {
     /// Whether something on screen shows processes or sensors (popover, System Monitor window).
     /// When false the sampler only reads the cheap totals the menu bar needs.
     @ObservationIgnored var needsDetails: () -> Bool = { true }
+    /// Whether the menu bar shows a sensor value (CPU temperature), so sensors are read even when nothing else is open.
+    @ObservationIgnored var needsSensors: () -> Bool = { false }
 
     /// Called after each sample (drives the menu bar).
     @ObservationIgnored var onSample: ((SystemSnapshot) -> Void)?
@@ -54,7 +56,8 @@ final class SystemMonitorService {
             var sampler = SystemSampler()
             while !Task.isCancelled {
                 let details = await self?.needsDetails() ?? false
-                let snap = sampler.sample(includeProcesses: details)
+                let sensors = await self?.needsSensors() ?? false
+                let snap = sampler.sample(includeProcesses: details, includeSensors: details || sensors)
                 let groups = ProcessGroup.build(from: snap.processes)
                 guard let interval = await self?.apply(snap, groups: groups) else { return }
                 try? await Task.sleep(for: .seconds(interval))
@@ -90,7 +93,8 @@ final class SystemMonitorService {
     private static func merging(_ fresh: SystemSnapshot, detailsFrom old: SystemSnapshot) -> SystemSnapshot {
         var merged = fresh
         merged.processes = old.processes
-        merged.sensors = old.sensors
+        // fresh sensors win when the menu bar asked for them
+        merged.sensors = fresh.sensors.cpuTemperature != nil ? fresh.sensors : old.sensors
         return merged
     }
 

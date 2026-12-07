@@ -26,6 +26,15 @@ struct FileConverterPane: View {
                     }
                     Button("Restore Default Keys") { settings.binding = .default }
                         .pointerStyle(.link)
+                    LabeledContent("Wheel opacity") {
+                        Slider(value: $settings.wheelOpacity, in: ConverterSettings.wheelOpacityRange)
+                            .frame(width: 160)
+                        Text("\(Int((settings.wheelOpacity * 100).rounded()))%")
+                            .monospacedDigit()
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Wheel opacity")
                 } header: {
                     Text("Wheels")
                 } footer: {

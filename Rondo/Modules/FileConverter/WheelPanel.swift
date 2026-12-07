@@ -81,7 +81,7 @@ final class WheelView: NSView {
         let g = geometry
         let outer = g.outerRadius, inner = g.innerRadius
         let accent = NSColor.controlAccentColor
-        let base = NSColor.windowBackgroundColor.withAlphaComponent(0.94)
+        let base = NSColor.windowBackgroundColor.withAlphaComponent(ConverterSettings.shared.wheelOpacity)
 
         let shadow = NSShadow()
         shadow.shadowBlurRadius = 14

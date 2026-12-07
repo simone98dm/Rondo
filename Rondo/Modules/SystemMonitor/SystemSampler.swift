@@ -19,8 +19,8 @@ nonisolated struct SystemSampler {
     }()
 
     // Called periodically on a background task. Returns updated snapshot.
-    /// `includeProcesses: false` skips the per-process walk and sensors (nothing on screen needs them).
-    mutating func sample(includeProcesses: Bool = true) -> SystemSnapshot {
+    /// `includeProcesses: false` skips the per-process walk; `includeSensors` defaults to the same.
+    mutating func sample(includeProcesses: Bool = true, includeSensors: Bool? = nil) -> SystemSnapshot {
         let now = ContinuousClock.now
         let elapsed = lastSampleTime.map { (now - $0) / .seconds(1) } ?? 1
         lastSampleTime = now
@@ -40,7 +40,7 @@ nonisolated struct SystemSampler {
             netIn:      net.inBytes,
             netOut:     net.outBytes,
             processes:  includeProcesses ? sampleProcesses(interval: interval) : [],
-            sensors:    includeProcesses ? sensorReader.read() : SensorReadings()
+            sensors:    (includeSensors ?? includeProcesses) ? sensorReader.read() : SensorReadings()
         )
     }
 

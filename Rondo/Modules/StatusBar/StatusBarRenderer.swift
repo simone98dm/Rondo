@@ -5,6 +5,7 @@ enum StatusBarRenderer {
     static let height: CGFloat = 22
     private static let symbolSize: CGFloat = 11
     private static let spacing: CGFloat = 6
+    private static let symbolGap: CGFloat = 4
     private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
     private static let stackedLabelFont = NSFont.systemFont(ofSize: 8, weight: .semibold)
     private static let stackedValueFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
@@ -59,7 +60,7 @@ enum StatusBarRenderer {
     private static func slotWidth(for segment: StatusSegment, style: StatusStyle) -> CGFloat {
         let valueWidth = max(textWidth(segment.metric.widthTemplate, font: valueFont), textWidth(segment.value, font: valueFont))
         switch style {
-        case .iconValue: return symbolSize + 3 + valueWidth
+        case .iconValue: return symbolSlotWidth + symbolGap + valueWidth
         case .labelValue: return textWidth(segment.metric.shortLabel + " ", font: valueFont) + valueWidth
         case .compact: return valueWidth
         case .stacked:
@@ -73,10 +74,10 @@ enum StatusBarRenderer {
         switch style {
         case .iconValue:
             if let symbol = symbolImage(segment.metric.symbol, color: color) {
-                symbol.draw(in: NSRect(x: rect.minX, y: (height - symbol.size.height) / 2,
+                symbol.draw(in: NSRect(x: rect.minX + (symbolSlotWidth - symbol.size.width) / 2, y: (height - symbol.size.height) / 2,
                                        width: symbol.size.width, height: symbol.size.height))
             }
-            drawText(segment.value, font: valueFont, color: color, at: rect.minX + symbolSize + 3, in: rect)
+            drawText(segment.value, font: valueFont, color: color, at: rect.minX + symbolSlotWidth + symbolGap, in: rect)
         case .labelValue:
             let label = segment.metric.shortLabel + " "
             drawText(label, font: valueFont, color: color.withAlphaComponent(0.7), at: rect.minX, in: rect)
@@ -91,9 +92,14 @@ enum StatusBarRenderer {
         }
     }
 
+    /// Symbols render wider than their point size (cpu ≈ 14 pt at 11 pt), so the value starts after the widest one.
+    private static let symbolSlotWidth: CGFloat = StatusMetric.allCases
+        .compactMap { symbolImage($0.symbol, color: .black)?.size.width }
+        .max().map { ceil($0) } ?? symbolSize
+
     private static func symbolImage(_ name: String, color: NSColor) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: symbolSize, weight: .medium)
-            .applying(.init(paletteColors: [color]))
+            .applying(.init(paletteColors: [color, color])) // two-layer symbols (thermometer) need both tinted
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
     }
 

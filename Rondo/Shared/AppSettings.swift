@@ -8,10 +8,11 @@ final class AppSettings {
         static let showRAM = "rondo.showRAM"
         static let showNet = "rondo.showNet"
         static let showDisk = "rondo.showDisk"
+        static let showTemp = "rondo.showTemp"
         static let statusStyle = "rondo.statusStyle"
         static let statusOrder = "rondo.statusOrder"
         static let statusTint = "rondo.statusTint"
-        static let all = [showCPU, showRAM, showNet, showDisk, statusStyle, statusOrder, statusTint]
+        static let all = [showCPU, showRAM, showNet, showDisk, showTemp, statusStyle, statusOrder, statusTint]
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -22,6 +23,7 @@ final class AppSettings {
     var showRAM: Bool { didSet { save(showRAM, Key.showRAM) } }
     var showNet: Bool { didSet { save(showNet, Key.showNet) } }
     var showDisk: Bool { didSet { save(showDisk, Key.showDisk) } }
+    var showTemp: Bool { didSet { save(showTemp, Key.showTemp) } }
     var statusStyle: StatusStyle { didSet { save(statusStyle.rawValue, Key.statusStyle) } }
     /// Display order of the menu bar metrics.
     var statusOrder: [StatusMetric] { didSet { save(statusOrder.map(\.rawValue), Key.statusOrder) } }
@@ -34,6 +36,7 @@ final class AppSettings {
         showRAM = defaults.bool(forKey: Key.showRAM)
         showNet = defaults.bool(forKey: Key.showNet)
         showDisk = defaults.bool(forKey: Key.showDisk)
+        showTemp = defaults.bool(forKey: Key.showTemp)
         statusStyle = defaults.string(forKey: Key.statusStyle).flatMap(StatusStyle.init) ?? .iconValue
         statusOrder = Self.completeOrder(defaults.stringArray(forKey: Key.statusOrder)?.compactMap(StatusMetric.init) ?? [])
         tintsHighUsage = defaults.object(forKey: Key.statusTint) as? Bool ?? true
@@ -45,6 +48,7 @@ final class AppSettings {
         case .ram: showRAM
         case .disk: showDisk
         case .net: showNet
+        case .temp: showTemp
         }
     }
 
@@ -54,6 +58,7 @@ final class AppSettings {
         case .ram: showRAM = value
         case .disk: showDisk = value
         case .net: showNet = value
+        case .temp: showTemp = value
         }
     }
 
@@ -72,6 +77,7 @@ final class AppSettings {
         showRAM = false
         showNet = false
         showDisk = false
+        showTemp = false
         statusStyle = .iconValue
         statusOrder = StatusMetric.allCases
         tintsHighUsage = true
