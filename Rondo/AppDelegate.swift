@@ -198,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(menuItem("Settings…", #selector(openSettings), key: ",", symbol: "gearshape"))
         menu.addItem(.separator())
         menu.addItem(menuItem("About Rondo", #selector(showAbout), key: "", symbol: "info.circle"))
+        menu.addItem(menuItem("Check for Updates…", #selector(checkForUpdates), key: "", symbol: "arrow.triangle.2.circlepath"))
         menu.addItem(menuItem("Quit Rondo", #selector(NSApplication.terminate(_:)), key: "q", symbol: "power", target: NSApp))
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
@@ -212,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showAbout() { open(.about) }
+    @objc private func checkForUpdates() { updates.checkNow() }
 
     @objc private func openSettings() { showSettings() }
     func showSettings() { open(.settings(nil)) }
