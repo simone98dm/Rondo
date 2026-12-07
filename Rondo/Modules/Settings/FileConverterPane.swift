@@ -26,10 +26,21 @@ struct FileConverterPane: View {
                     }
                     Button("Restore Default Keys") { settings.binding = .default }
                         .pointerStyle(.link)
+                    LabeledContent("Wheel opacity") {
+                        Slider(value: $settings.wheelOpacity, in: ConverterSettings.wheelOpacityRange)
+                            .frame(width: 160)
+                        Text("\(Int((settings.wheelOpacity * 100).rounded()))%")
+                            .monospacedDigit()
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Wheel opacity")
                 } header: {
                     Text("Wheels")
                 } footer: {
-                    Text("While a wheel is open: arrows move, Return picks (or opens the full list), Esc closes. The wheels only react while you're dragging files, so they never clash with the Window Ring.")
+                    Text(
+                        "While a wheel is open: arrows move, Return picks (or opens the full list), Esc closes. The wheels only react while you're dragging files, so they never clash with the Window Ring."
+                    )
                 }
 
                 Section("Save results") {
@@ -47,7 +58,7 @@ struct FileConverterPane: View {
                         }
                     }
                     Toggle("Reveal results in Finder", isOn: $settings.revealOutput)
-                    .accessibilityLabel("Reveal results in Finder")
+                        .accessibilityLabel("Reveal results in Finder")
                 }
 
                 Section {
@@ -71,12 +82,19 @@ struct FileConverterPane: View {
         .formStyle(.grouped)
     }
 
-    private func modifierPicker(_ label: String, _ keyPath: WritableKeyPath<ModifierBinding, UInt>,
-                                settings: ConverterSettings) -> some View {
-        let options: [(String, UInt)] = ModifierBinding.choices.map { ($0.0, $0.1.rawValue) }
+    private func modifierPicker(
+        _ label: String, _ keyPath: WritableKeyPath<ModifierBinding, UInt>,
+        settings: ConverterSettings
+    ) -> some View {
+        let options: [(String, UInt)] =
+            ModifierBinding.choices.map { ($0.0, $0.1.rawValue) }
             + [("⌥⇧ Option + Shift", NSEvent.ModifierFlags([.option, .shift]).rawValue)]
-        return Picker(label, selection: Binding(get: { settings.binding[keyPath: keyPath] },
-                                                set: { settings.binding[keyPath: keyPath] = $0 })) {
+        return Picker(
+            label,
+            selection: Binding(
+                get: { settings.binding[keyPath: keyPath] },
+                set: { settings.binding[keyPath: keyPath] = $0 })
+        ) {
             ForEach(options, id: \.1) { Text($0.0).tag($0.1) }
         }
         .accessibilityLabel(label)

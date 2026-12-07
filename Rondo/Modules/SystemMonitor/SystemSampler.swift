@@ -19,28 +19,28 @@ nonisolated struct SystemSampler {
     }()
 
     // Called periodically on a background task. Returns updated snapshot.
-    /// `includeProcesses: false` skips the per-process walk and sensors (nothing on screen needs them).
-    mutating func sample(includeProcesses: Bool = true) -> SystemSnapshot {
+    /// `includeProcesses: false` skips the per-process walk; `includeSensors` defaults to the same.
+    mutating func sample(includeProcesses: Bool = true, includeSensors: Bool? = nil) -> SystemSnapshot {
         let now = ContinuousClock.now
         let elapsed = lastSampleTime.map { (now - $0) / .seconds(1) } ?? 1
         lastSampleTime = now
         let interval = max(elapsed, 0.1)
 
-        let ram  = sampleRAM()
+        let ram = sampleRAM()
         let disk = sampleDisk()
-        let net  = sampleNetwork(interval: interval)
+        let net = sampleNetwork(interval: interval)
         return SystemSnapshot(
             cpuPercent: sampleCPU(),
-            ramUsed:    ram.used,
-            ramTotal:   ram.total,
-            ramWired:   ram.wired,
+            ramUsed: ram.used,
+            ramTotal: ram.total,
+            ramWired: ram.wired,
             ramCompressed: ram.compressed,
-            diskUsed:   disk.used,
-            diskTotal:  disk.total,
-            netIn:      net.inBytes,
-            netOut:     net.outBytes,
-            processes:  includeProcesses ? sampleProcesses(interval: interval) : [],
-            sensors:    includeProcesses ? sensorReader.read() : SensorReadings()
+            diskUsed: disk.used,
+            diskTotal: disk.total,
+            netIn: net.inBytes,
+            netOut: net.outBytes,
+            processes: includeProcesses ? sampleProcesses(interval: interval) : [],
+            sensors: (includeSensors ?? includeProcesses) ? sensorReader.read() : SensorReadings()
         )
     }
 
@@ -59,16 +59,16 @@ nonisolated struct SystemSampler {
         guard result == KERN_SUCCESS else { return 0 }
         defer { prevCPU = info }
 
-        let user   = Double(info.cpu_ticks.0)
+        let user = Double(info.cpu_ticks.0)
         let system = Double(info.cpu_ticks.1)
-        let idle   = Double(info.cpu_ticks.2)
-        let nice   = Double(info.cpu_ticks.3)
+        let idle = Double(info.cpu_ticks.2)
+        let nice = Double(info.cpu_ticks.3)
 
         guard let prev = prevCPU else { return 0 }
-        let pUser   = Double(prev.cpu_ticks.0)
+        let pUser = Double(prev.cpu_ticks.0)
         let pSystem = Double(prev.cpu_ticks.1)
-        let pIdle   = Double(prev.cpu_ticks.2)
-        let pNice   = Double(prev.cpu_ticks.3)
+        let pIdle = Double(prev.cpu_ticks.2)
+        let pNice = Double(prev.cpu_ticks.3)
 
         return Self.cpuPercent(used: user + system + nice, idle: idle, previousUsed: pUser + pSystem + pNice, previousIdle: pIdle)
     }
@@ -98,14 +98,18 @@ nonisolated struct SystemSampler {
             }
         }
         guard result == KERN_SUCCESS else { return (0, 0, 0, 0) }
-        let memory = Self.memoryUsage(active: UInt64(stats.active_count), wired: UInt64(stats.wire_count),
-                                      compressed: UInt64(stats.compressor_page_count), pageSize: UInt64(vm_kernel_page_size))
+        let memory = Self.memoryUsage(
+            active: UInt64(stats.active_count), wired: UInt64(stats.wire_count),
+            compressed: UInt64(stats.compressor_page_count), pageSize: UInt64(vm_kernel_page_size))
         return (memory.used, UInt64(Foundation.ProcessInfo.processInfo.physicalMemory), memory.wired, memory.compressed)
     }
 
     /// "Used" memory as Activity Monitor counts it: active + wired + compressed pages.
-    static func memoryUsage(active: UInt64, wired: UInt64, compressed: UInt64, pageSize: UInt64)
-        -> (used: UInt64, wired: UInt64, compressed: UInt64) {
+    static func memoryUsage(
+        active: UInt64, wired: UInt64, compressed: UInt64, pageSize: UInt64
+    )
+        -> (used: UInt64, wired: UInt64, compressed: UInt64)
+    {
         ((active + wired + compressed) * pageSize, wired * pageSize, compressed * pageSize)
     }
 
@@ -113,8 +117,8 @@ nonisolated struct SystemSampler {
 
     private func sampleDisk() -> (used: Int64, total: Int64) {
         guard let attrs = try? FileManager.default.attributesOfFileSystem(forPath: "/"),
-              let total = attrs[.systemSize] as? Int64,
-              let free  = attrs[.systemFreeSize] as? Int64
+            let total = attrs[.systemSize] as? Int64,
+            let free = attrs[.systemFreeSize] as? Int64
         else { return (0, 0) }
         return (total - free, total)
     }
@@ -132,11 +136,12 @@ nonisolated struct SystemSampler {
         while let cur = cursor {
             let flags = Int32(cur.pointee.ifa_flags)
             let isLoopback = (flags & IFF_LOOPBACK) != 0
-            let isUp       = (flags & IFF_UP) != 0
-            let isLink     = cur.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_LINK)
+            let isUp = (flags & IFF_UP) != 0
+            let isLink = cur.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_LINK)
             if !isLoopback && isUp && isLink,
-               let data = cur.pointee.ifa_data?.assumingMemoryBound(to: if_data.self) {
-                totalIn  += UInt64(data.pointee.ifi_ibytes)
+                let data = cur.pointee.ifa_data?.assumingMemoryBound(to: if_data.self)
+            {
+                totalIn += UInt64(data.pointee.ifi_ibytes)
                 totalOut += UInt64(data.pointee.ifi_obytes)
             }
             cursor = cur.pointee.ifa_next
@@ -148,8 +153,10 @@ nonisolated struct SystemSampler {
         }
         // the first sample has no baseline; report 0 rather than the counters since boot
         guard prevNetIn > 0 || prevNetOut > 0 else { return (0, 0) }
-        return (Self.rate(current: totalIn, previous: prevNetIn, interval: interval),
-                Self.rate(current: totalOut, previous: prevNetOut, interval: interval))
+        return (
+            Self.rate(current: totalIn, previous: prevNetIn, interval: interval),
+            Self.rate(current: totalOut, previous: prevNetOut, interval: interval)
+        )
     }
 
     // MARK: Processes
@@ -175,27 +182,30 @@ nonisolated struct SystemSampler {
             let hasBSD = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsdInfo, bsdSize) == bsdSize
 
             let currentTicks = taskInfo.pti_total_user + taskInfo.pti_total_system
-            let prevTicks    = prevProcTicks[pid] ?? currentTicks
+            let prevTicks = prevProcTicks[pid] ?? currentTicks
             seenTicks[pid] = currentTicks
-            let tickDeltaNs  = currentTicks > prevTicks ? Double(currentTicks - prevTicks) * Self.nanosecondsPerTick : 0
+            let tickDeltaNs = currentTicks > prevTicks ? Double(currentTicks - prevTicks) * Self.nanosecondsPerTick : 0
 
-            let identity = identityCache[pid] ?? {
-                let path = executablePath(for: pid)
-                return (path, friendlyName(for: pid, path: path))
-            }()
+            let identity =
+                identityCache[pid]
+                ?? {
+                    let path = executablePath(for: pid)
+                    return (path, friendlyName(for: pid, path: path))
+                }()
             identityCache[pid] = identity
             let path = identity.path
-            results.append(ProcessInfo(
-                pid: pid,
-                parentPID: hasBSD ? Int32(bsdInfo.pbi_ppid) : 0,
-                name: identity.name,
-                path: path,
-                isSystem: Self.isSystemProcess(path: path, uid: hasBSD ? bsdInfo.pbi_uid : 0),
-                cpuPercent: tickDeltaNs / (interval * 1_000_000_000.0) * 100.0,
-                ramBytes: taskInfo.pti_resident_size
-            ))
+            results.append(
+                ProcessInfo(
+                    pid: pid,
+                    parentPID: hasBSD ? Int32(bsdInfo.pbi_ppid) : 0,
+                    name: identity.name,
+                    path: path,
+                    isSystem: Self.isSystemProcess(path: path, uid: hasBSD ? bsdInfo.pbi_uid : 0),
+                    cpuPercent: tickDeltaNs / (interval * 1_000_000_000.0) * 100.0,
+                    ramBytes: taskInfo.pti_resident_size
+                ))
         }
-        prevProcTicks = seenTicks // drop exited pids
+        prevProcTicks = seenTicks  // drop exited pids
         identityCache = identityCache.filter { seenTicks[$0.key] != nil }
         return results
     }

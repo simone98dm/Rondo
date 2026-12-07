@@ -1,6 +1,6 @@
 import AppKit
-import RondoCore
 import Carbon.HIToolbox
+import RondoCore
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -14,8 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let eventTap = EventTapService()
     let permissions = PermissionCenter()
     let monitor = SystemMonitorService(defaults: AppEnvironment.defaults)
-    lazy var mole = MoleService(defaults: AppEnvironment.defaults,
-                                locate: AppEnvironment.usesDemoData ? { "/usr/bin/true" } : { Shell.which("mo") })
+    lazy var mole = MoleService(
+        defaults: AppEnvironment.defaults,
+        locate: AppEnvironment.usesDemoData ? { "/usr/bin/true" } : { Shell.which("mo") })
     lazy var keyboardCleaning = KeyboardCleaningService(defaults: AppEnvironment.defaults)
     lazy var preventSleep = PreventSleepService(defaults: AppEnvironment.defaults)
     lazy var converter = FileConverterController()
@@ -28,20 +29,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var autoLayout = AutoLayoutController(eventTap: eventTap)
     lazy var windowRing = WindowRingService(defaults: AppEnvironment.defaults, eventTap: eventTap, windowManager: windowManager)
     let settingsState = SettingsState()
-    private lazy var settingsWindow = AppWindowController(identifier: "settings", title: "Rondo Settings",
-                                                          size: SettingsView.minSize) { [unowned self] in
+    private lazy var settingsWindow = AppWindowController(
+        identifier: "settings", title: "Rondo Settings",
+        size: SettingsView.minSize
+    ) { [unowned self] in
         AnyView(self.withServices(SettingsView()).environment(self.settingsState))
     }
-    private lazy var systemMonitorWindow = AppWindowController(identifier: "systemMonitor", title: "System Monitor",
-                                                               size: CGSize(width: 960, height: 680)) { [unowned self] in
+    private lazy var systemMonitorWindow = AppWindowController(
+        identifier: "systemMonitor", title: "System Monitor",
+        size: CGSize(width: 960, height: 680)
+    ) { [unowned self] in
         AnyView(self.withServices(SystemMonitorWindowView()))
     }
-    private lazy var aboutWindow = AppWindowController(identifier: "about", title: "About Rondo",
-                                                       size: AboutView.size, resizable: false) { [unowned self] in
+    private lazy var aboutWindow = AppWindowController(
+        identifier: "about", title: "About Rondo",
+        size: AboutView.size, resizable: false
+    ) { [unowned self] in
         AnyView(self.withServices(AboutView()))
     }
-    private lazy var diskCleanWindow = AppWindowController(identifier: "diskClean", title: "Disk Clean",
-                                                           size: CGSize(width: 980, height: 760)) { [unowned self] in
+    private lazy var diskCleanWindow = AppWindowController(
+        identifier: "diskClean", title: "Disk Clean",
+        size: CGSize(width: 980, height: 760)
+    ) { [unowned self] in
         AnyView(self.withServices(DiskCleanView()))
     }
 
@@ -57,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)
         }
         KeyboardLayout.refresh()
-        NSApp.applicationIconImage = AppIcon.image // Dock/⌘Tab while a window is open, despite cached icons
+        NSApp.applicationIconImage = AppIcon.image  // Dock/⌘Tab while a window is open, despite cached icons
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
         ) { _ in MainActor.assumeIsolated { KeyboardLayout.refresh() } }
@@ -84,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return false }
             return self.popover.isShown || self.systemMonitorWindow.isVisible || !self.launchWindows.isEmpty
         }
+        monitor.needsSensors = { [weak self] in self?.settings.showTemp ?? false }
         settings.onChange = { [weak self] in self?.updateStatusItem() }
         if AppEnvironment.usesDemoData { DemoData.fill(monitor, mole: mole, settings: settings) } else { monitor.start() }
         // UI tests must not install global drag monitors or pop up onboarding
@@ -133,9 +143,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem?.button else { return }
         let segments = StatusBarFormatter.segments(for: monitor.snapshot, metrics: settings.visibleMetrics)
         let badges = statusBadges
-        let key = StatusRenderKey(segments: segments, style: settings.statusStyle, tinted: settings.tintsHighUsage,
-                                  badges: badges,
-                                  isDark: button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+        let key = StatusRenderKey(
+            segments: segments, style: settings.statusStyle, tinted: settings.tintsHighUsage,
+            badges: badges,
+            isDark: button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
         guard key != renderedStatus else { return }
         renderedStatus = key
         let icon = NSImage(named: "MenuIcon")

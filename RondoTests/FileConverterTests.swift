@@ -1,6 +1,7 @@
 import AppKit
 import RondoCore
 import Testing
+
 @testable import Rondo
 
 @MainActor
@@ -26,7 +27,7 @@ struct FileConverterTests {
         controller.settings.hasOnboarded = true
         controller.apply()
         #expect(controller.isRunning && counts.starts == 1)
-        controller.apply() // idempotent
+        controller.apply()  // idempotent
         #expect(counts.starts == 1)
     }
 
@@ -60,13 +61,25 @@ struct FileConverterTests {
 
     @Test func keysArePrefixedAndLegacyUnprefixedKeysIgnored() {
         let defaults = makeDefaults()
-        defaults.set(true, forKey: "hasOnboarded")   // legacy unprefixed key
+        defaults.set(true, forKey: "hasOnboarded")  // legacy unprefixed key
         defaults.set(["/old"], forKey: "recents")
         let settings = ConverterSettings(defaults: defaults)
         #expect(!settings.hasOnboarded && settings.recents.isEmpty)
         settings.revealOutput = true
         #expect(defaults.bool(forKey: "rondo.converter.revealOutput"))
         #expect(defaults.object(forKey: "revealOutput") == nil)
+    }
+
+    @Test func wheelOpacityPersistsAndIsClamped() {
+        let defaults = makeDefaults()
+        let settings = ConverterSettings(defaults: defaults)
+        #expect(settings.wheelOpacity == ConverterSettings.defaultWheelOpacity)
+        settings.wheelOpacity = 0.1
+        #expect(settings.wheelOpacity == ConverterSettings.wheelOpacityRange.lowerBound)
+        settings.wheelOpacity = 0.7
+        #expect(ConverterSettings(defaults: defaults).wheelOpacity == 0.7)
+        settings.reset()
+        #expect(settings.wheelOpacity == ConverterSettings.defaultWheelOpacity)
     }
 
     @Test func recentsAreUniqueAndCapped() {

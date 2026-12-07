@@ -13,8 +13,9 @@ final class WheelPanel: NSPanel {
     let wheelView = WheelView(frame: NSRect(x: 0, y: 0, width: WheelPanel.size, height: WheelPanel.size))
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: Self.size, height: Self.size),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: Self.size, height: Self.size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -62,7 +63,8 @@ final class WheelView: NSView {
         self.kind = kind
         self.fileCount = fileCount
         // Overflow goes behind a "More…" segment that opens the full list.
-        items = all.count > Self.maxSegments
+        items =
+            all.count > Self.maxSegments
             ? Array(all.prefix(Self.maxSegments - 1)) + [WheelItem(id: "__more", label: "More…", symbol: "ellipsis.circle")]
             : all
         highlighted = nil
@@ -81,7 +83,7 @@ final class WheelView: NSView {
         let g = geometry
         let outer = g.outerRadius, inner = g.innerRadius
         let accent = NSColor.controlAccentColor
-        let base = NSColor.windowBackgroundColor.withAlphaComponent(0.94)
+        let base = NSColor.windowBackgroundColor.withAlphaComponent(ConverterSettings.shared.wheelOpacity)
 
         let shadow = NSShadow()
         shadow.shadowBlurRadius = 14
@@ -112,8 +114,9 @@ final class WheelView: NSView {
                 line.lineWidth = 0.5
                 line.stroke()
             }
-            drawLabel(item, at: NSPoint(x: center.x + cos(mid) * (inner + outer) / 2, y: center.y + sin(mid) * (inner + outer) / 2),
-                      selected: i == highlighted)
+            drawLabel(
+                item, at: NSPoint(x: center.x + cos(mid) * (inner + outer) / 2, y: center.y + sin(mid) * (inner + outer) / 2),
+                selected: i == highlighted)
         }
 
         // Hub: cancel target + context.
@@ -127,7 +130,8 @@ final class WheelView: NSView {
     private func drawLabel(_ item: WheelItem, at point: NSPoint, selected: Bool) {
         let color: NSColor = selected ? .white : .labelColor
         if let symbol = NSImage(systemSymbolName: item.symbol, accessibilityDescription: item.label)?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium)) {
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
+        {
             let tinted = symbol.tinted(color)
             tinted.draw(in: NSRect(x: point.x - tinted.size.width / 2, y: point.y + 2, width: tinted.size.width, height: tinted.size.height))
         }
@@ -141,8 +145,9 @@ final class WheelView: NSView {
         style.lineBreakMode = .byWordWrapping
         let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
         let height = min(attributed.boundingRect(with: NSSize(width: width, height: 60), options: [.usesLineFragmentOrigin]).height, font.pointSize * 2.6)
-        attributed.draw(with: NSRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height),
-                        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        attributed.draw(
+            with: NSRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     // MARK: Drag destination
