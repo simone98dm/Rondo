@@ -53,23 +53,43 @@ final class UpdateChecker {
         Task { await check() }
     }
 
-    private func check() async {
+    /// Menu "Check for Updates…": runs now, ignores the daily switch and always reports the outcome.
+    func checkNow() {
+        Task { await check(isUserInitiated: true) }
+    }
+
+    private func check(isUserInitiated: Bool = false) async {
         do {
             var request = URLRequest(url: Self.latestReleaseURL)
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                NSLog("Rondo: update check got HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)")
+                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                NSLog("Rondo: update check got HTTP \(status)")
+                if isUserInitiated { inform("Couldn't check for updates", "GitHub answered with HTTP \(status). Try again later.") }
                 return
             }
             let release = try JSONDecoder().decode(Release.self, from: data)
             defaults.set(Date(), forKey: Key.lastCheck)
             let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-            if isEnabled, Self.isNewer(release.tagName, than: current) { offer(release) }
+            if (isEnabled || isUserInitiated), Self.isNewer(release.tagName, than: current) {
+                offer(release)
+            } else if isUserInitiated {
+                inform("Rondo is up to date", "You're running version \(current), the latest available.")
+            }
         } catch {
             // offline or GitHub down: lastCheck stays old, so the next poll retries
             NSLog("Rondo: update check failed: \(error)")
+            if isUserInitiated { inform("Couldn't check for updates", error.localizedDescription) }
         }
+    }
+
+    private func inform(_ title: String, _ message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        NSApp.activate()
+        alert.runModal()
     }
 
     private func offer(_ release: Release) {

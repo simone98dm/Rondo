@@ -14,6 +14,9 @@ struct RondoApp: App {
                     Button("Settings…") { delegate.showSettings() }
                         .keyboardShortcut(",", modifiers: .command)
                 }
+                CommandGroup(after: .appInfo) {
+                    Button("Check for Updates…") { delegate.updates.checkNow() }
+                }
             }
     }
 }
