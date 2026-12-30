@@ -12,14 +12,11 @@ final class WindowsUITests: XCTestCase {
         return app
     }
 
-    func testDiskTabOpensDiskClean() {
+    func testDiskRingOpensDiskClean() {
         let app = launch(["--open-popover-window"])
         let popover = app.windows["Rondo"]
         XCTAssertTrue(popover.waitForExistence(timeout: 10))
         popover.buttons["Disk"].click()
-        // wait for the analysis (or the setup prompt) so the button doesn't move under the click
-        _ = popover.buttons["Rescan"].waitForExistence(timeout: 30) || popover.buttons["Set Up Mole…"].exists
-        popover.buttons["Open Disk Clean…"].click()
         let window = app.windows["diskClean"]
         XCTAssertTrue(window.waitForExistence(timeout: 5))
         // Mole may or may not be installed on the test machine: either the modes or the setup screen
@@ -43,17 +40,17 @@ final class WindowsUITests: XCTestCase {
         XCTAssertTrue(window.textFields["Search processes"].exists)
     }
 
-    func testQuickTogglesAreLabelled() {
+    func testStayAwakeAndKeyboardLock() {
         let app = launch(["--open-popover-window"])
         let popover = app.windows["Rondo"]
         XCTAssertTrue(popover.waitForExistence(timeout: 10))
-        let stayAwake = popover.descendants(matching: .any)["Stay Awake"].firstMatch
-        XCTAssertTrue(stayAwake.exists)
-        let before = "\(stayAwake.value ?? "")"
-        stayAwake.click()
-        XCTAssertNotEqual("\(stayAwake.value ?? "")", before)
-        stayAwake.click()
-        XCTAssertTrue(popover.descendants(matching: .any)["Keyboard Clean"].firstMatch.exists)
+        popover.radioButtons["1 hour"].click()
+        XCTAssertTrue(
+            popover.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Until' OR label BEGINSWITH 'Until'"))
+                .firstMatch.waitForExistence(timeout: 3), popover.debugDescription)
+        popover.radioButtons["Off"].click()
+        XCTAssertEqual(popover.radioButtons["Off"].value as? Int, 1)
+        XCTAssertTrue(popover.buttons["Lock keyboard to clean it"].exists)
     }
 
     func testAboutWindowShowsVersionAndLinks() {

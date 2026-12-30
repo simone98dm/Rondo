@@ -8,10 +8,13 @@ final class PermissionCenter {
     struct Checker {
         var accessibility: () -> Bool
         var screenRecording: () -> Bool
+        var fullDiskAccess: () -> Bool = { false }
 
         static let live = Checker(
             accessibility: { AXIsProcessTrusted() },
-            screenRecording: { CGPreflightScreenCaptureAccess() }
+            screenRecording: { CGPreflightScreenCaptureAccess() },
+            // only listable with Full Disk Access; Mole runs as Rondo's child, so it inherits the grant
+            fullDiskAccess: { (try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/.Trash")) != nil }
         )
     }
 
@@ -19,6 +22,7 @@ final class PermissionCenter {
 
     private(set) var isAccessibilityGranted: Bool
     private(set) var isScreenRecordingGranted: Bool
+    private(set) var isFullDiskAccessGranted: Bool
 
     @ObservationIgnored private let checker: Checker
     @ObservationIgnored private var listeners: [(PermissionCenter) -> Void] = []
@@ -29,6 +33,7 @@ final class PermissionCenter {
         self.checker = checker
         isAccessibilityGranted = checker.accessibility()
         isScreenRecordingGranted = checker.screenRecording()
+        isFullDiskAccessGranted = checker.fullDiskAccess()
     }
 
     var allGranted: Bool { isAccessibilityGranted && isScreenRecordingGranted }
@@ -39,7 +44,11 @@ final class PermissionCenter {
         listener(self)
     }
 
+    /// How many are missing, optional ones included.
+    var missingCount: Int { [isAccessibilityGranted, isScreenRecordingGranted, isFullDiskAccessGranted].count { !$0 } }
+
     func refresh() {
+        isFullDiskAccessGranted = checker.fullDiskAccess()
         let accessibility = checker.accessibility()
         let screenRecording = checker.screenRecording()
         guard accessibility != isAccessibilityGranted || screenRecording != isScreenRecordingGranted else { return }

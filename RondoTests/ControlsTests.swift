@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+
 @testable import Rondo
 
 @MainActor
@@ -12,7 +14,9 @@ struct KeyboardCleaningTests {
         let fake = FakeTap()
         let service = KeyboardCleaningService(
             defaults: makeDefaults(), isTrusted: { trusted },
-            startBlocking: { fake.started += 1; return tapStarts },
+            startBlocking: {
+                fake.started += 1; return tapStarts
+            },
             stopBlocking: { fake.stopped += 1 },
             showsOverlay: false, tick: .milliseconds(1)
         )
@@ -31,13 +35,13 @@ struct KeyboardCleaningTests {
     @Test func needsAccessibilityAndAWorkingTap() {
         #expect(!makeService(tapStarts: false).0.setEnabled(true))
         let (untrusted, tap) = makeService(trusted: false)
-        _ = untrusted // opening System Settings is a side effect we can't assert; the tap must not start
+        _ = untrusted  // opening System Settings is a side effect we can't assert; the tap must not start
         #expect(tap.started == 0)
     }
 
     @Test func autoExitTurnsTheKeyboardBackOn() async throws {
         let (service, tap) = makeService()
-        service.autoExitSeconds = 30 // 30 ticks of 1 ms
+        service.autoExitSeconds = 30  // 30 ticks of 1 ms
         service.setEnabled(true)
         for _ in 0..<200 where service.isEnabled { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!service.isEnabled)
@@ -80,6 +84,19 @@ struct PreventSleepTests {
         #expect(service.isEnabled && service.hasActiveAssertion)
         service.setEnabled(false)
         #expect(!service.hasActiveAssertion)
+    }
+
+    @Test func choosingADurationRestartsTheCountdown() {
+        let service = PreventSleepService(defaults: makeDefaults())
+        service.stayAwake(for: .oneHour)
+        let first = service.endsAt
+        service.stayAwake(for: .twoHours)
+        #expect(service.isEnabled && service.duration == .twoHours)
+        #expect((service.endsAt ?? .distantPast) > (first ?? .distantFuture))
+        service.stayAwake(for: .untilTurnedOff)
+        #expect(service.isEnabled && service.endsAt == nil)
+        service.stayAwake(for: nil)
+        #expect(!service.isEnabled && !service.hasActiveAssertion)
     }
 
     @Test func settingsPersist() {

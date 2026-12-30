@@ -2,7 +2,8 @@ import AppKit
 import RondoCore
 import SwiftUI
 
-struct FileConverterPane: View {
+/// The drag wheels: their keys, where results go, and help.
+struct FilesPane: View {
     @Environment(FileConverterController.self) private var converter
 
     var body: some View {
@@ -10,37 +11,24 @@ struct FileConverterPane: View {
         Form {
             Section {
                 Toggle(isOn: Binding(get: { settings.isEnabled }, set: { converter.setEnabled($0) })) {
-                    Text("Enable File Converter")
-                    Text("Start dragging a file and tap a modifier key to open a wheel of conversions, tools or actions.")
+                    Text("Open wheels while dragging files")
+                    Text("Start dragging a file and tap one of the keys below.")
                 }
-                .accessibilityLabel("Enable File Converter")
+                .accessibilityLabel("Open wheels while dragging files")
             }
             Group {
                 Section {
-                    modifierPicker("Convert wheel", \.convert, settings: settings)
-                    modifierPicker("Tools wheel", \.tools, settings: settings)
-                    modifierPicker("Actions wheel", \.actions, settings: settings)
+                    ForEach(WheelKind.allCases, id: \.self) { modifierPicker($0, settings: settings) }
                     if settings.hasConflict {
                         Label("Two wheels share the same keys; the first one wins.", systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Theme.warning)
                     }
                     Button("Restore Default Keys") { settings.binding = .default }
                         .pointerStyle(.link)
-                    LabeledContent("Wheel opacity") {
-                        Slider(value: $settings.wheelOpacity, in: ConverterSettings.wheelOpacityRange)
-                            .frame(width: 160)
-                        Text("\(Int((settings.wheelOpacity * 100).rounded()))%")
-                            .monospacedDigit()
-                            .frame(width: 40, alignment: .trailing)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Wheel opacity")
                 } header: {
-                    Text("Wheels")
+                    Text("While you drag a file, tap")
                 } footer: {
-                    Text(
-                        "While a wheel is open: arrows move, Return picks (or opens the full list), Esc closes. The wheels only react while you're dragging files, so they never clash with the Window Ring."
-                    )
+                    Text("With a wheel open: arrows move, Return picks (or opens the full list), Esc closes.")
                 }
 
                 Section("Save results") {
@@ -62,18 +50,11 @@ struct FileConverterPane: View {
                 }
 
                 Section {
-                    DependencyRow(name: "ffmpeg", purpose: "video and audio", install: "brew install ffmpeg")
-                    DependencyRow(name: "cwebp", purpose: "WebP output", install: "brew install webp")
-                } header: {
-                    Text("Helpers")
-                } footer: {
-                    Text("Everything runs locally; files never leave your Mac. Pages, Keynote and Numbers are used for iWork formats when installed.")
-                }
-
-                Section {
                     Button("Clear Recent Results") { settings.clearRecents() }
                         .disabled(settings.recents.isEmpty)
-                    Button("How File Converter Works") { converter.showOnboarding() }
+                    Button("How the Wheels Work") { converter.showOnboarding() }
+                } footer: {
+                    Text("Everything runs locally; files never leave your Mac.")
                 }
                 .pointerStyle(.link)
             }
@@ -83,21 +64,23 @@ struct FileConverterPane: View {
     }
 
     private func modifierPicker(
-        _ label: String, _ keyPath: WritableKeyPath<ModifierBinding, UInt>,
-        settings: ConverterSettings
+        _ kind: WheelKind, settings: ConverterSettings
     ) -> some View {
         let options: [(String, UInt)] =
             ModifierBinding.choices.map { ($0.0, $0.1.rawValue) }
             + [("⌥⇧ Option + Shift", NSEvent.ModifierFlags([.option, .shift]).rawValue)]
+        let keyPath = kind.bindingKey
         return Picker(
-            label,
             selection: Binding(
                 get: { settings.binding[keyPath: keyPath] },
                 set: { settings.binding[keyPath: keyPath] = $0 })
         ) {
             ForEach(options, id: \.1) { Text($0.0).tag($0.1) }
+        } label: {
+            Text(kind.title)
+            Text(kind.summary)
         }
-        .accessibilityLabel(label)
+        .accessibilityLabel("\(kind.title) wheel")
     }
 
     private func chooseFolder(_ settings: ConverterSettings) {

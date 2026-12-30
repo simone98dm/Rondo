@@ -239,10 +239,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpPopover() {
         popover = NSPopover()
-        popover.contentSize = ContentView.size
         popover.behavior = .transient
-        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentViewController = NSHostingController(rootView: rootView)
+        popover.animates = false  // it would also animate every height change between tabs
+        let host = NSHostingController(rootView: rootView)
+        host.sizingOptions = .preferredContentSize  // the popover hugs the selected tab
+        popover.contentViewController = host
     }
 
     private var rootView: some View {
@@ -273,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showPopover() {
         guard let button = statusItem.button, !popover.isShown else { return }
+        windowManager.captureSnapTarget()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
@@ -288,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let tab = AppEnvironment.value(for: "--open-popover-window") else { return }
         if let index = AppTab.allCases.first(where: { $0.title.lowercased() == tab.lowercased() }) { popoverState.select(index) }
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: ContentView.size),
+            contentRect: NSRect(x: 0, y: 0, width: ContentView.width, height: 600),
             styleMask: [.titled, .closable], backing: .buffered, defer: false
         )
         window.title = "Rondo"

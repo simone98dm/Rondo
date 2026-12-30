@@ -13,14 +13,16 @@ struct MoleSetupView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text("Disk Clean uses Mole").font(.title2.weight(.bold))
-                    Text("Mole is a free, open-source command-line tool that finds what uses your disk and cleans caches, logs and leftovers. Rondo shows its previews and runs it for you.")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(
+                        "Mole is a free, open-source command-line tool that finds what uses your disk and cleans caches, logs and leftovers. Rondo shows its previews and runs it for you."
+                    )
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
             step("1", "Install Mole", "Copy the command below and run it in Terminal (needs Homebrew).")
-            DependencyRow(name: "mo", purpose: "Mole", install: MoleService.installCommand)
-                .id(checkID) // re-runs the lookup on Check Again
+            DependencyRow(helper: .mole)
+                .id(checkID)  // re-runs the lookup on Check Again
             step("2", "Come back and check", "Disk analysis and cleanup turn on as soon as Rondo finds `mo`.")
             Divider()
             HStack {
@@ -44,7 +46,9 @@ struct MoleSetupView: View {
         HStack(alignment: .top, spacing: 12) {
             Text(n).font(.headline).frame(width: 26, height: 26).background(Circle().fill(Color.accentColor.opacity(0.2)))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); Text(detail).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline); Text(detail).foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .combine)
     }

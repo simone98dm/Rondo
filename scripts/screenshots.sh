@@ -33,14 +33,14 @@ capture() {
   kill $pid 2>/dev/null || true
 }
 
-for tab in System Disk Windows Switcher Convert; do
+for tab in Now Windows Files; do
   capture "popover-$(echo $tab | tr '[:upper:]' '[:lower:]')" --open-popover-window=$tab
 done
 capture "system-monitor" --open-system-monitor
 capture "disk-clean" --open-disk-clean
 capture "disk-clean-clean" --open-disk-clean=clean
 capture "about" --open-about
-for pane in general menuBar windowManager windowRing fileConverter diskClean power; do
+for pane in general now windows files setup; do
   capture "settings-$pane" --open-settings=$pane
 done
 for scene in window-ring auto-layout keyboard-cleaning; do

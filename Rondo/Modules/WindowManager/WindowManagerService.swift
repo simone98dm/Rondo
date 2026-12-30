@@ -25,6 +25,15 @@ final class WindowManagerService {
     /// Called after every snap (zone shortcut or ring) with the window, its new frame and screen.
     @ObservationIgnored var onSnap: ((AXUIElement, CGRect, NSScreen) -> Void)?
 
+    /// The window that was in front when the popover opened: the popover's zones move this one.
+    struct SnapTarget {
+        let window: AXUIElement
+        let appName: String
+    }
+    private(set) var snapTarget: SnapTarget?
+    /// A frozen app must not delay the popover for long.
+    private static let captureTimeout: Float = 0.3
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let eventTap: EventTapService?
     @ObservationIgnored private let handler = KeyboardShortcutHandler()
@@ -89,6 +98,22 @@ final class WindowManagerService {
         move(window, to: zone, on: Self.screen(of: window))
     }
 
+    /// Remembers the frontmost app's window. Call before the popover takes the focus.
+    func captureSnapTarget(of app: NSRunningApplication? = NSWorkspace.shared.frontmostApplication) {
+        snapTarget = nil
+        guard isPermissionGranted, let app, app.processIdentifier != getpid() else { return }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, Self.captureTimeout)
+        guard let window = Self.focusedWindow(of: element) else { return }
+        snapTarget = SnapTarget(window: window, appName: app.localizedName ?? "the front window")
+    }
+
+    /// Moves the captured window. Skips `onSnap`: suggestions would cover the popover being used.
+    func snapCapturedWindow(to zone: WindowZone) {
+        guard let window = snapTarget?.window else { return }
+        Self.apply(zone.frame(in: Self.screen(of: window).visibleFrame), to: window)
+    }
+
     /// Moves `window` into `zone` of `screen` and reports the snap.
     func move(_ window: AXUIElement, to zone: WindowZone, on screen: NSScreen) {
         let target = zone.frame(in: screen.visibleFrame)
@@ -99,14 +124,21 @@ final class WindowManagerService {
     static func focusedWindow() -> AXUIElement? {
         let systemElement = AXUIElementCreateSystemWide()
         var focusedApp: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            systemElement, kAXFocusedApplicationAttribute as CFString, &focusedApp
-        ) == .success, let app = focusedApp else { return nil }
+        guard
+            AXUIElementCopyAttributeValue(
+                systemElement, kAXFocusedApplicationAttribute as CFString, &focusedApp
+            ) == .success, let app = focusedApp
+        else { return nil }
+        return focusedWindow(of: app as! AXUIElement)
+    }
 
+    private static func focusedWindow(of app: AXUIElement) -> AXUIElement? {
         var focusedWindow: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            app as! AXUIElement, kAXFocusedWindowAttribute as CFString, &focusedWindow
-        ) == .success, let window = focusedWindow else { return nil }
+        guard
+            AXUIElementCopyAttributeValue(
+                app, kAXFocusedWindowAttribute as CFString, &focusedWindow
+            ) == .success, let window = focusedWindow
+        else { return nil }
         return (window as! AXUIElement)
     }
 
@@ -115,8 +147,8 @@ final class WindowManagerService {
         var positionValue: CFTypeRef?
         var sizeValue: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &positionValue) == .success,
-              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue) == .success,
-              let positionValue, let sizeValue
+            AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue) == .success,
+            let positionValue, let sizeValue
         else { return nil }
         var origin = CGPoint.zero
         var size = CGSize.zero
@@ -174,7 +206,7 @@ final class WindowManagerService {
             return (try? JSONDecoder().decode([String: ShortcutBinding].self, from: data)) ?? [:]
         }
         guard let legacy = defaults.data(forKey: legacyShortcutsKey),
-              let decoded = try? JSONDecoder().decode([String: ShortcutBinding].self, from: legacy)
+            let decoded = try? JSONDecoder().decode([String: ShortcutBinding].self, from: legacy)
         else { return [:] }
         defaults.set(legacy, forKey: shortcutsKey)
         return decoded

@@ -1,10 +1,13 @@
 import Testing
+
 @testable import Rondo
 
 @MainActor
 struct SystemMonitorTests {
-    func process(_ pid: Int32, parent: Int32 = 1, name: String, path: String = "", system: Bool = false,
-                 cpu: Double = 0, ram: UInt64 = 0) -> ProcessInfo {
+    func process(
+        _ pid: Int32, parent: Int32 = 1, name: String, path: String = "", system: Bool = false,
+        cpu: Double = 0, ram: UInt64 = 0
+    ) -> ProcessInfo {
         ProcessInfo(pid: pid, parentPID: parent, name: name, path: path, isSystem: system, cpuPercent: cpu, ramBytes: ram)
     }
 
@@ -73,7 +76,7 @@ struct SystemMonitorTests {
         let service = SystemMonitorService(defaults: makeDefaults())
         let groups = ProcessGroup.build(from: [process(30, name: "Small", ram: 1), process(31, name: "Big", ram: 9)])
         _ = service.apply(SystemSnapshot(), groups: groups)
-        #expect(service.topGroupsByMemory(1).map(\.name) == ["Big"])
+        #expect(service.topGroups(1, by: .memory).map(\.name) == ["Big"])
     }
 
     @Test func samplerProducesPlausibleSnapshot() {
@@ -94,7 +97,7 @@ struct SamplerTieringTests {
         let snap = sampler.sample(includeProcesses: false)
         #expect(snap.processes.isEmpty)
         #expect(snap.sensors.fanRPMs.isEmpty && snap.sensors.cpuTemperature == nil)
-        #expect(snap.ramTotal > 0) // totals still sampled for the menu bar
+        #expect(snap.ramTotal > 0)  // totals still sampled for the menu bar
     }
 
     @Test func serviceKeepsLastProcessListWhileHidden() {

@@ -59,21 +59,28 @@ struct SystemMonitorWindowView: View {
 
         return VStack(spacing: 10) {
             HStack(spacing: 12) {
-            HistoryCard(title: "CPU", value: String(format: "%.1f%%", snap.cpuPercent),
-                        detail: "\(Int(coreCount)) cores" + (sensors.cpuTemperature.map { " · " + formatTemperature($0) } ?? ""),
-                        tint: .mint, series: [history.map(\.cpu)])
-            HistoryCard(title: "GPU", value: sensors.gpuPercent.map { String(format: "%.0f%%", $0) } ?? "—",
-                        detail: sensors.gpuTemperature.map(formatTemperature) ?? "Utilisation",
-                        tint: .pink, series: [history.map(\.gpu)])
-            HistoryCard(title: "Memory", value: String(format: "%.0f%%", memoryRatio * 100),
-                        detail: "\(formatBytes(snap.ramUsed)) of \(formatBytes(snap.ramTotal)) · wired \(formatBytes(snap.ramWired)) · compressed \(formatBytes(snap.ramCompressed))", tint: .blue,
-                        series: [history.map(\.memory)])
-            HistoryCard(title: "Network", value: "↓ \(formatRate(snap.netIn))",
-                        detail: "↑ \(formatRate(snap.netOut)) · \(monitor.localIP)", tint: .orange,
-                        series: [history.map { $0.netIn / netPeak }, history.map { $0.netOut / netPeak }])
-            HistoryCard(title: "Disk", value: String(format: "%.0f%%", diskRatio * 100),
-                        detail: "\(formatBytes(max(0, snap.diskTotal - snap.diskUsed), style: .file)) free", tint: .purple,
-                        series: [], gauge: diskRatio)
+                HistoryCard(
+                    title: "CPU", value: String(format: "%.1f%%", snap.cpuPercent),
+                    detail: "\(Int(coreCount)) cores" + (sensors.cpuTemperature.map { " · " + formatTemperature($0) } ?? ""),
+                    tint: .mint, series: [history.map(\.cpu)])
+                HistoryCard(
+                    title: "GPU", value: sensors.gpuPercent.map { String(format: "%.0f%%", $0) } ?? "—",
+                    detail: sensors.gpuTemperature.map(formatTemperature) ?? "Utilisation",
+                    tint: .pink, series: [history.map(\.gpu)])
+                HistoryCard(
+                    title: "Memory", value: String(format: "%.0f%%", memoryRatio * 100),
+                    detail:
+                        "\(formatBytes(snap.ramUsed)) of \(formatBytes(snap.ramTotal)) · wired \(formatBytes(snap.ramWired)) · compressed \(formatBytes(snap.ramCompressed))",
+                    tint: .blue,
+                    series: [history.map(\.memory)])
+                HistoryCard(
+                    title: "Network", value: "↓ \(formatRate(snap.netIn))",
+                    detail: "↑ \(formatRate(snap.netOut)) · \(monitor.localIP)", tint: Theme.download,
+                    series: [history.map { $0.netIn / netPeak }, history.map { $0.netOut / netPeak }])
+                HistoryCard(
+                    title: "Disk", value: String(format: "%.0f%%", diskRatio * 100),
+                    detail: "\(formatBytes(max(0, snap.diskTotal - snap.diskUsed), style: .file)) free", tint: .purple,
+                    series: [], gauge: diskRatio)
             }
             sensorStrip(sensors)
         }
@@ -84,9 +91,11 @@ struct SystemMonitorWindowView: View {
         let parts = [
             sensors.cpuTemperature.map { "CPU \(formatTemperature($0))" },
             sensors.gpuTemperature.map { "GPU \(formatTemperature($0))" },
-            sensors.fanRPMs.isEmpty ? nil
-                : sensors.fanRPMs.allSatisfy { $0 < 1 } ? "Fans idle"
-                : "Fans " + sensors.fanRPMs.map { $0.formatted(.number.precision(.fractionLength(0))) }.joined(separator: " / ") + " rpm",
+            sensors.fanRPMs.isEmpty
+                ? nil
+                : sensors.fanRPMs.allSatisfy { $0 < 1 }
+                    ? "Fans idle"
+                    : "Fans " + sensors.fanRPMs.map { $0.formatted(.number.precision(.fractionLength(0))) }.joined(separator: " / ") + " rpm",
         ].compactMap { $0 }
         if !parts.isEmpty {
             HStack(spacing: 8) {
@@ -111,10 +120,14 @@ struct SystemMonitorWindowView: View {
                     .focused($isSearchFocused)
                     .onSubmit { isListFocused = true }
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.rondoIcon)
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel("Clear search")
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.rondoIcon)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Clear search")
                 }
             }
             .padding(.horizontal, 14)
@@ -138,8 +151,9 @@ struct SystemMonitorWindowView: View {
             if group.name.localizedCaseInsensitiveContains(query) { return group }
             let members = group.members.filter { $0.name.localizedCaseInsensitiveContains(query) }
             guard !members.isEmpty else { return nil }
-            return ProcessGroup(id: group.id, name: group.name, rootPID: group.rootPID, iconPath: group.iconPath, members: members,
-                                cpuPercent: group.cpuPercent, ramBytes: group.ramBytes)
+            return ProcessGroup(
+                id: group.id, name: group.name, rootPID: group.rootPID, iconPath: group.iconPath, members: members,
+                cpuPercent: group.cpuPercent, ramBytes: group.ramBytes)
         }
         return groups.sorted {
             sortKey == .cpu ? $0.cpuPercent > $1.cpuPercent : $0.ramBytes > $1.ramBytes
@@ -188,11 +202,21 @@ struct SystemMonitorWindowView: View {
             .focusable()
             .focused($isListFocused)
             .focusEffectDisabled()
-            .onKeyPress(.downArrow) { move(by: 1, in: rows); return .handled }
-            .onKeyPress(.upArrow) { move(by: -1, in: rows); return .handled }
-            .onKeyPress(.rightArrow) { setExpanded(true, groups: groups); return .handled }
-            .onKeyPress(.leftArrow) { setExpanded(false, groups: groups); return .handled }
-            .onKeyPress(.return) { openSelection(groups: groups); return .handled }
+            .onKeyPress(.downArrow) {
+                move(by: 1, in: rows); return .handled
+            }
+            .onKeyPress(.upArrow) {
+                move(by: -1, in: rows); return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                setExpanded(true, groups: groups); return .handled
+            }
+            .onKeyPress(.leftArrow) {
+                setExpanded(false, groups: groups); return .handled
+            }
+            .onKeyPress(.return) {
+                openSelection(groups: groups); return .handled
+            }
         }
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
@@ -358,8 +382,10 @@ private struct HistoryCard: View {
                     ZStack {
                         ForEach(series.indices, id: \.self) { index in
                             AreaSparkline(values: series[index])
-                                .fill(LinearGradient(colors: [seriesColor(index).opacity(0.45), seriesColor(index).opacity(0.02)],
-                                                     startPoint: .top, endPoint: .bottom))
+                                .fill(
+                                    LinearGradient(
+                                        colors: [seriesColor(index).opacity(0.45), seriesColor(index).opacity(0.02)],
+                                        startPoint: .top, endPoint: .bottom))
                             AreaSparkline(values: series[index], closed: false)
                                 .stroke(seriesColor(index), lineWidth: 1.5)
                         }
@@ -373,7 +399,7 @@ private struct HistoryCard: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
-    private func seriesColor(_ index: Int) -> Color { index == 0 ? tint : .blue }
+    private func seriesColor(_ index: Int) -> Color { index == 0 ? tint : Theme.upload }
 }
 
 /// Line (or filled area) through values in 0…1, oldest on the left.
@@ -386,8 +412,9 @@ private struct AreaSparkline: Shape {
         guard values.count > 1 else { return path }
         let step = rect.width / CGFloat(values.count - 1)
         func point(_ index: Int) -> CGPoint {
-            CGPoint(x: rect.minX + CGFloat(index) * step,
-                    y: rect.maxY - rect.height * CGFloat(min(1, max(0, values[index]))))
+            CGPoint(
+                x: rect.minX + CGFloat(index) * step,
+                y: rect.maxY - rect.height * CGFloat(min(1, max(0, values[index]))))
         }
         path.move(to: point(0))
         for index in 1..<values.count { path.addLine(to: point(index)) }

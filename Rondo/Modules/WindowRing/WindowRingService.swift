@@ -28,7 +28,7 @@ final class WindowRingService {
         static let preview = "rondo.ring.preview"
         static let size = "rondo.ring.size"
         static let haptics = "rondo.ring.haptics"
-        static let legacyArrows = "rondo.ring.arrows" // removed feature; cleared on reset
+        static let legacyArrows = "rondo.ring.arrows"  // removed feature; cleared on reset
         static let all = [ringEnabled, legacyArrows, trigger, preview, size, haptics]
     }
 
@@ -50,8 +50,12 @@ final class WindowRingService {
 
     private(set) var isRingVisible = false
     private(set) var highlightedZone: WindowZone?
-    var hubRadius: CGFloat { ringSize.diameter * 0.18 }
+    /// Thickness of the drawn outer band; anything beyond it still counts as the outer zone.
+    static let bandWidth: CGFloat = 44
+    var hubRadius: CGFloat { ringSize.diameter * 0.24 }
+    /// Where the inner zones end and the outer band starts, both on screen and for the mouse.
     var outerRadius: CGFloat { ringSize.diameter * 0.5 + 40 }
+    var panelSide: CGFloat { 2 * (outerRadius + Self.bandWidth) + 20 }
 
     @ObservationIgnored let handler: RingKeyHandler
     @ObservationIgnored private let defaults: UserDefaults
@@ -137,7 +141,7 @@ final class WindowRingService {
 
         let panel = ringPanel ?? makePanel(RingView().environment(self))
         ringPanel = panel
-        let side = ringSize.diameter + 60
+        let side = panelSide
         panel.setFrame(NSRect(x: ringCenter.x - side / 2, y: ringCenter.y - side / 2, width: side, height: side), display: true)
         panel.orderFrontRegardless()
 
@@ -149,8 +153,9 @@ final class WindowRingService {
 
     private func track() {
         let mouse = NSEvent.mouseLocation
-        let zone = RingLogic.zone(for: CGVector(dx: mouse.x - ringCenter.x, dy: mouse.y - ringCenter.y),
-                                  hubRadius: hubRadius, outerRadius: outerRadius)
+        let zone = RingLogic.zone(
+            for: CGVector(dx: mouse.x - ringCenter.x, dy: mouse.y - ringCenter.y),
+            hubRadius: hubRadius, outerRadius: outerRadius)
         guard zone != highlightedZone else { return }
         highlightedZone = zone
         if usesHaptics, zone != nil { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
@@ -189,8 +194,9 @@ final class WindowRingService {
     }
 
     private func announce(_ zone: WindowZone) {
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: "Window moved to \(zone.displayName)"])
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: "Window moved to \(zone.displayName)"])
     }
 
     /// Fling across displays: the target screen is the one under the cursor.

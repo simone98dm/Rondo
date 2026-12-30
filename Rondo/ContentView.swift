@@ -1,27 +1,15 @@
 import SwiftUI
 
 enum AppTab: Int, CaseIterable, Identifiable {
-    case system, disk, windows, tabSwitch, converter
+    case now, windows, files
 
     var id: Int { rawValue }
 
     var title: String {
         switch self {
-        case .system:    "System"
-        case .disk:      "Disk"
-        case .windows:   "Windows"
-        case .tabSwitch: "Switcher"
-        case .converter: "Convert"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .system:    "cpu"
-        case .disk:      "internaldrive"
-        case .windows:   "rectangle.3.group"
-        case .tabSwitch: "rectangle.on.rectangle.angled"
-        case .converter: "arrow.triangle.2.circlepath"
+        case .now: "Now"
+        case .windows: "Windows"
+        case .files: "Files"
         }
     }
 
@@ -29,12 +17,12 @@ enum AppTab: Int, CaseIterable, Identifiable {
     var shortcut: KeyEquivalent { KeyEquivalent(Character(String(rawValue + 1))) }
 }
 
-/// Popover navigation, shared so any view (e.g. the Disk ring) can switch tabs.
+/// Popover navigation, shared so any view can switch tabs or open a window.
 @Observable
 final class PopoverState {
-    var selectedTab: AppTab = .system
-    /// Tabs opened at least once; kept alive afterwards so state and scroll position survive.
-    private(set) var visitedTabs: Set<AppTab> = [.system]
+    var selectedTab: AppTab = .now
+    /// Tabs opened at least once; kept alive afterwards so their state survives.
+    private(set) var visitedTabs: Set<AppTab> = [.now]
     enum Destination: Equatable {
         case settings(SettingsSection?)
         case systemMonitor
@@ -58,56 +46,62 @@ final class PopoverState {
 }
 
 struct ContentView: View {
-    // tall enough for the whole System tab without scrolling (content 443 pt + tab bar + quick toggles)
-    static let size = CGSize(width: 360, height: 582)
+    static let width: CGFloat = 380
 
     @Environment(PopoverState.self) private var state
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var tabNamespace
 
     var body: some View {
         VStack(spacing: 0) {
-            tabBar
-            Divider()
-            ZStack {
+            header
+            ZStack(alignment: .top) {
                 ForEach(AppTab.allCases) { tab in
                     if state.visitedTabs.contains(tab) {
+                        let isSelected = state.selectedTab == tab
                         page(for: tab)
-                            .opacity(state.selectedTab == tab ? 1 : 0)
-                            .allowsHitTesting(state.selectedTab == tab)
-                            .accessibilityHidden(state.selectedTab != tab)
+                            .fixedSize(horizontal: false, vertical: true)
+                            // hidden tabs stay alive but take no height: the popover hugs the selected one
+                            .frame(height: isSelected ? nil : 0, alignment: .top)
+                            .clipped()
+                            .opacity(isSelected ? 1 : 0)
+                            .allowsHitTesting(isSelected)
+                            .disabled(!isSelected)
+                            .accessibilityHidden(!isSelected)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: state.selectedTab)
-            Divider()
-            QuickToggleBar()
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: Self.width)
+        .fixedSize(horizontal: false, vertical: true)
         .toastOverlay()
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            tabBar
+            settingsButton
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     private var tabBar: some View {
         HStack(spacing: 2) {
             ForEach(AppTab.allCases) { tab in
                 let isSelected = state.selectedTab == tab
-                Button { state.select(tab) } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.icon).font(.system(size: 14))
-                        Text(tab.title).font(.caption2.weight(isSelected ? .semibold : .regular))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 2)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                    .background {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: Theme.cornerRadius)
-                                .fill(Color.accentColor.opacity(0.14))
-                                .matchedGeometryEffect(id: "selection", in: tabNamespace)
+                Button {
+                    state.select(tab)
+                } label: {
+                    Text(tab.title)
+                        .font(.callout.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .foregroundStyle(isSelected ? Color.white : .primary)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: Theme.cornerRadius)
+                                    .fill(Color.accentColor)
+                            }
                         }
-                    }
                 }
                 .buttonStyle(.rondoTile)
                 .keyboardShortcut(tab.shortcut, modifiers: .command)
@@ -117,41 +111,41 @@ struct ContentView: View {
                 .help("\(tab.title) (⌘\(tab.rawValue + 1))")
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .safeAreaInset(edge: .trailing, spacing: 0) { settingsButton }
-        .background(.bar)
-        .animation(reduceMotion ? nil : .spring(duration: 0.25), value: state.selectedTab)
+        .padding(3)
+        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.cornerRadius + 3))
         .focusable()
         .focusEffectDisabled()
-        .onKeyPress(.leftArrow) { state.selectAdjacent(-1); return .handled }
-        .onKeyPress(.rightArrow) { state.selectAdjacent(1); return .handled }
+        .onKeyPress(.leftArrow) {
+            state.selectAdjacent(-1); return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            state.selectAdjacent(1); return .handled
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sections")
     }
 
     private var settingsButton: some View {
-        Button { state.open(.settings(nil)) } label: {
+        Button {
+            state.open(.settings(nil))
+        } label: {
             Image(systemName: "gearshape")
-                .font(.system(size: 14))
+                .font(.system(size: 15))
                 .foregroundStyle(.secondary)
-                .frame(width: 28, height: 36)
+                .frame(width: 26, height: 26)
         }
         .buttonStyle(.rondoIcon)
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityLabel("Settings")
         .help("Settings (⌘,)")
-        .padding(.trailing, 6)
     }
 
     @ViewBuilder
     private func page(for tab: AppTab) -> some View {
         switch tab {
-        case .system:    SystemMonitorView()
-        case .disk:      DiskUtilityView()
-        case .windows:   WindowManagerView()
-        case .tabSwitch: TabSwitchView()
-        case .converter: ConverterView()
+        case .now: NowView()
+        case .windows: WindowManagerView()
+        case .files: ConverterView()
         }
     }
 }

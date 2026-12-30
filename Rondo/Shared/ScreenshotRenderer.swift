@@ -10,13 +10,15 @@ enum ScreenshotRenderer {
         let samples = try SampleFiles(in: FileManager.default.temporaryDirectory.appendingPathComponent("rondo-screenshot-samples"))
 
         // File Converter wheels (Convert for an image, Tools for a PDF, Actions)
-        for (kind, file, highlight, name) in [(WheelKind.convert, samples.png, 1, "wheel-convert"),
-                                              (.tools, samples.pdf, 0, "wheel-tools"),
-                                              (.actions, samples.png, 1, "wheel-actions"),
-                                              (.actions, samples.folder, 6, "wheel-actions-folder"),
-                                              (.actions, samples.code, 6, "wheel-actions-code")] {
-            let view = WheelView(frame: NSRect(x: 0, y: 0, width: WheelPanel.size, height: WheelPanel.size))
-            view.configure(kind: kind, items: DragMonitor.items(for: kind, urls: [file]), fileCount: 1)
+        for (kind, file, highlight, name) in [
+            (WheelKind.convert, samples.png, 1, "wheel-convert"),
+            (.tools, samples.pdf, 0, "wheel-tools"),
+            (.actions, samples.png, 1, "wheel-actions"),
+            (.actions, samples.folder, 6, "wheel-actions-folder"),
+            (.actions, samples.code, 6, "wheel-actions-code"),
+        ] {
+            let view = WheelView(frame: NSRect(origin: .zero, size: WheelView.size))
+            view.configure(kind: kind, items: DragMonitor.items(for: kind, urls: [file]), files: [file])
             view.highlighted = highlight
             try snapshot(view, background: .windowBackgroundColor, to: dir.appendingPathComponent("\(name).png"))
         }
@@ -27,10 +29,14 @@ enum ScreenshotRenderer {
         hud.state = .done("Converted to WebP", [samples.png])
         let swiftUI: [(String, AnyView, NSSize)] = [
             ("converter-onboarding", AnyView(OnboardingView {}), NSSize(width: 460, height: 420)),
-            ("converter-tool-form", AnyView(ToolForm(tool: Tools.tool("compress")!, urls: [samples.png], onRun: { _ in }, onCancel: {})),
-             NSSize(width: 440, height: 300)),
-            ("converter-photo-editor", AnyView(PhotoEditorView(url: samples.png, mode: .annotate, onSave: { _ in }, onCancel: {})),
-             NSSize(width: 760, height: 640)),
+            (
+                "converter-tool-form", AnyView(ToolForm(tool: Tools.tool("compress")!, urls: [samples.png], onRun: { _ in }, onCancel: {})),
+                NSSize(width: 440, height: 300)
+            ),
+            (
+                "converter-photo-editor", AnyView(PhotoEditorView(url: samples.png, mode: .annotate, onSave: { _ in }, onCancel: {})),
+                NSSize(width: 760, height: 640)
+            ),
             ("converter-pdf-pages", AnyView(PDFPagesView(url: samples.pdf, onSave: { _ in }, onCancel: {})), NSSize(width: 520, height: 560)),
             ("converter-hud", AnyView(HUDView(model: hud)), NSSize(width: 280, height: 64)),
         ]
@@ -51,8 +57,9 @@ enum ScreenshotRenderer {
 
     static func showScene(_ name: String) -> NSWindow? {
         guard let make = scenes[name] else { return nil }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 560), styleMask: [.titled],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 560), styleMask: [.titled],
+            backing: .buffered, defer: false)
         window.title = name
         window.contentView = NSHostingView(rootView: make())
         window.center()
@@ -63,7 +70,7 @@ enum ScreenshotRenderer {
     /// Every menu bar style on light and dark bars, from the real renderer.
     static func menuBarStyles(to url: URL) throws {
         var snap = DemoData.snapshot(step: 9)
-        snap.cpuPercent = 72 // shows the high-usage tint
+        snap.cpuPercent = 72  // shows the high-usage tint
         let segments = StatusBarFormatter.segments(for: snap, metrics: [.cpu, .ram, .disk, .net])
         let rows = StatusStyle.allCases.flatMap { style in [(style, false), (style, true)] }
         let rowHeight: CGFloat = 34, width: CGFloat = 520
@@ -74,19 +81,26 @@ enum ScreenshotRenderer {
                 (dark ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.92, alpha: 1)).setFill()
                 rect.fill()
                 let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
-                let bar = StatusBarRenderer.image(segments: segments, style: style, icon: NSImage(named: "MenuIcon"),
-                                                  tinted: true, appearance: appearance)
+                let bar = StatusBarRenderer.image(
+                    segments: segments, style: style, icon: NSImage(named: "MenuIcon"),
+                    tinted: true, appearance: appearance)
                 let drawn = bar.isTemplate ? tinted(bar, dark ? .white : .black) : bar
-                drawn.draw(in: NSRect(x: width - bar.size.width - 14, y: rect.minY + (rowHeight - bar.size.height) / 2,
-                                      width: bar.size.width, height: bar.size.height))
-                (style.title as NSString).draw(at: NSPoint(x: 12, y: rect.minY + 10), withAttributes: [
-                    .font: NSFont.systemFont(ofSize: 11), .foregroundColor: dark ? NSColor.lightGray : NSColor.darkGray])
+                drawn.draw(
+                    in: NSRect(
+                        x: width - bar.size.width - 14, y: rect.minY + (rowHeight - bar.size.height) / 2,
+                        width: bar.size.width, height: bar.size.height))
+                (style.title as NSString).draw(
+                    at: NSPoint(x: 12, y: rect.minY + 10),
+                    withAttributes: [
+                        .font: NSFont.systemFont(ofSize: 11), .foregroundColor: dark ? NSColor.lightGray : NSColor.darkGray,
+                    ])
             }
             return true
         }
-        let scaled = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
-                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let scaled = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         scaled.size = size
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: scaled)
@@ -109,7 +123,7 @@ enum ScreenshotRenderer {
         window.backgroundColor = background
         window.contentView = view
         view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4)) // let SwiftUI settle
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))  // let SwiftUI settle
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw CocoaError(.fileWriteUnknown) }
         view.cacheDisplay(in: view.bounds, to: rep)
         try rep.representation(using: .png, properties: [:])?.write(to: url)
@@ -147,8 +161,9 @@ private struct DemoDesktop<Overlay: View>: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.25, green: 0.35, blue: 0.6), Color(red: 0.45, green: 0.3, blue: 0.55)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(
+                colors: [Color(red: 0.25, green: 0.35, blue: 0.6), Color(red: 0.45, green: 0.3, blue: 0.55)],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
             overlay()
         }
         .frame(width: 900, height: 560)
@@ -211,8 +226,9 @@ private struct AutoLayoutScene: View {
 
 private struct KeyboardCleaningScene: View {
     private let service: KeyboardCleaningService = {
-        let service = KeyboardCleaningService(defaults: UserDefaults(suiteName: "rondo.screenshots")!, isTrusted: { true },
-                                              startBlocking: { true }, stopBlocking: {}, showsOverlay: false, tick: .seconds(3600))
+        let service = KeyboardCleaningService(
+            defaults: UserDefaults(suiteName: "rondo.screenshots")!, isTrusted: { true },
+            startBlocking: { true }, stopBlocking: {}, showsOverlay: false, tick: .seconds(3600))
         service.setEnabled(true)
         return service
     }()
