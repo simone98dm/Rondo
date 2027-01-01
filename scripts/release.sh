@@ -50,6 +50,10 @@ sed -i '' "s/CURRENT_PROJECT_VERSION = .*;/CURRENT_PROJECT_VERSION = $NEW_BUILD;
 # ── Build once, verify, package ───────────────────────────────────────────────
 "$ROOT/scripts/build.sh" Release
 "$ROOT/scripts/version.sh" --check-app dist/Rondo.app "$NEW_VER" "$NEW_BUILD"
+# A debug entitlement or a missing hardened runtime would let other programs use Rondo's permissions.
+SIGNATURE=$(codesign -dv --entitlements - dist/Rondo.app 2>&1)
+case "$SIGNATURE" in *get-task-allow*) echo "Release build carries get-task-allow."; exit 1 ;; esac
+case "$SIGNATURE" in *"(runtime)"*) ;; *) echo "Release build has no hardened runtime."; exit 1 ;; esac
 ZIP="Rondo-$TAG.zip"
 rm -f "$ZIP"
 ditto -c -k --keepParent dist/Rondo.app "$ZIP"

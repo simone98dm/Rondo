@@ -17,12 +17,12 @@ struct SetupPane: View {
                     title: "Screen Recording", detail: "Optional: live thumbnails in the window switcher",
                     isGranted: permissions.isScreenRecordingGranted, pane: .screenRecording)
                 PermissionStatusRow(
-                    title: "Full Disk Access", detail: "Optional: lets Disk Clean read the Trash and other protected folders",
+                    title: "Full Disk Access", detail: "Optional: lets Disk Clean read the Trash and other protected folders. Mole gets this access too",
                     isGranted: permissions.isFullDiskAccessGranted, pane: .fullDiskAccess)
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Changes are picked up automatically; no relaunch needed.")
+                Text("Rondo notices changes by itself. For some permissions macOS asks to quit and reopen it.")
             }
 
             Section {
@@ -49,6 +49,7 @@ struct SetupPane: View {
 
 /// Granted / missing permission with a link to System Settings.
 struct PermissionStatusRow: View {
+    @Environment(PermissionCenter.self) private var permissions
     let title: String
     let detail: String
     let isGranted: Bool
@@ -67,7 +68,8 @@ struct PermissionStatusRow: View {
             if isGranted {
                 Text("Granted").foregroundStyle(.secondary)
             } else {
-                Button("Open System Settings") { PermissionCenter.openSettings(pane) }
+                Button("Allow…") { permissions.request(pane) }
+                    .accessibilityLabel("Allow \(title)")
                     .pointerStyle(.link)
             }
         }

@@ -44,13 +44,29 @@ final class WindowsUITests: XCTestCase {
         let app = launch(["--open-popover-window"])
         let popover = app.windows["Rondo"]
         XCTAssertTrue(popover.waitForExistence(timeout: 10))
-        popover.radioButtons["1 hour"].click()
+        popover.radioButtons["1h"].click()
         XCTAssertTrue(
             popover.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Until' OR label BEGINSWITH 'Until'"))
                 .firstMatch.waitForExistence(timeout: 3), popover.debugDescription)
         popover.radioButtons["Off"].click()
         XCTAssertEqual(popover.radioButtons["Off"].value as? Int, 1)
         XCTAssertTrue(popover.buttons["Lock keyboard to clean it"].exists)
+    }
+
+    func testWelcomeWizardGoesForwardBackAndFinishes() {
+        let app = launch(["--open-welcome"])
+        let window = app.windows["welcome"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        XCTAssertFalse(window.buttons["Back"].exists)
+        window.buttons["Get started"].click()
+        window.buttons["Continue"].click()
+        XCTAssertTrue(window.staticTexts["Choose what Rondo can do"].waitForExistence(timeout: 3))
+        window.buttons["Back"].click()
+        XCTAssertTrue(window.staticTexts["What Rondo does"].waitForExistence(timeout: 3))
+        window.buttons["Continue"].click()
+        window.buttons["Continue"].click()
+        window.buttons["Let's go"].click()
+        XCTAssertTrue(window.waitForNonExistence(timeout: 3))
     }
 
     func testAboutWindowShowsVersionAndLinks() {

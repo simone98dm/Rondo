@@ -63,7 +63,15 @@ struct NowView: View {
 
     private var network: some View {
         HStack(spacing: 14) {
-            Text("Network").font(.callout.weight(.semibold))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Network").font(.callout.weight(.semibold))
+                Text(monitor.localIP)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Local IP address \(monitor.localIP)")
+                    .help("Local IP address")
+            }
             Spacer()
             rate(monitor.snapshot.netIn, name: "Download", symbol: "arrow.down", color: Theme.download)
             rate(monitor.snapshot.netOut, name: "Upload", symbol: "arrow.up", color: Theme.upload)

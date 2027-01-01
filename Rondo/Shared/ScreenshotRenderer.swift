@@ -27,10 +27,12 @@ enum ScreenshotRenderer {
 
         let hud = HUDModel()
         hud.state = .done("Converted to WebP", [samples.png])
+        let compress = Tools.tool("compress")!
         let swiftUI: [(String, AnyView, NSSize)] = [
             ("converter-onboarding", AnyView(OnboardingView {}), NSSize(width: 460, height: 420)),
             (
-                "converter-tool-form", AnyView(ToolForm(tool: Tools.tool("compress")!, urls: [samples.png], onRun: { _ in }, onCancel: {})),
+                "converter-tool-form",
+                AnyView(ToolForm(tool: compress, urls: [samples.png], parameters: compress.parameters(for: [samples.png]), onRun: { _ in }, onCancel: {})),
                 NSSize(width: 440, height: 300)
             ),
             (

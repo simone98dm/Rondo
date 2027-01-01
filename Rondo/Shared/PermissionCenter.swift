@@ -9,12 +9,26 @@ final class PermissionCenter {
         var accessibility: () -> Bool
         var screenRecording: () -> Bool
         var fullDiskAccess: () -> Bool = { false }
+        /// Shows macOS's own prompt, which also adds Rondo to the list in System Settings.
+        var request: (Pane) -> Void = { _ in }
+        var openSettings: (Pane) -> Void = { _ in }
+
+        /// `kAXTrustedCheckOptionPrompt`, whose global isn't concurrency-safe in Swift.
+        private static let axPromptKey = "AXTrustedCheckOptionPrompt"
 
         static let live = Checker(
             accessibility: { AXIsProcessTrusted() },
             screenRecording: { CGPreflightScreenCaptureAccess() },
             // only listable with Full Disk Access; Mole runs as Rondo's child, so it inherits the grant
-            fullDiskAccess: { (try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/.Trash")) != nil }
+            fullDiskAccess: { (try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/.Trash")) != nil },
+            request: { pane in
+                switch pane {
+                case .accessibility: AXIsProcessTrustedWithOptions([axPromptKey: true] as CFDictionary)
+                case .screenRecording: CGRequestScreenCaptureAccess()
+                case .fullDiskAccess: break  // no prompt exists; trying to read the Trash is what lists Rondo
+                }
+            },
+            openSettings: { PermissionCenter.openSettings($0) }
         )
     }
 
@@ -70,6 +84,12 @@ final class PermissionCenter {
                 self.refresh()
             }
         }
+    }
+
+    /// Asks for a permission. macOS shows its prompt only once for some of them, so the pane opens too.
+    func request(_ pane: Pane) {
+        checker.request(pane)
+        checker.openSettings(pane)
     }
 
     static func openSettings(_ pane: Pane) {

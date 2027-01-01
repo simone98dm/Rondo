@@ -21,10 +21,25 @@ struct FileConverterTests {
         return (controller, counts)
     }
 
+    @Test func pdfEditorOpensWithoutDrawingEveryPage() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let pdf = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        for _ in 0..<500 {
+            pdf.beginPDFPage(nil)
+            for i in 0..<200 { pdf.fillEllipse(in: CGRect(x: i * 3, y: i * 3, width: 90, height: 90)) }
+            pdf.endPDFPage()
+        }
+        pdf.closePDF()
+        let start = Date()
+        _ = PDFPagesView(url: url, onSave: { _ in }, onCancel: {})
+        #expect(Date().timeIntervalSince(start) < 0.5)
+    }
+
     @Test func onByDefaultAndStartsMonitoring() {
         let (controller, counts) = makeController()
         #expect(controller.settings.isEnabled)
-        controller.settings.hasOnboarded = true
         controller.apply()
         #expect(controller.isRunning && counts.starts == 1)
         controller.apply()  // idempotent
@@ -33,7 +48,6 @@ struct FileConverterTests {
 
     @Test func switchingOffRemovesMonitorsAndMenuItems() {
         let (controller, counts) = makeController()
-        controller.settings.hasOnboarded = true
         controller.apply()
         #expect(!controller.menuItems().isEmpty)
         controller.setEnabled(false)

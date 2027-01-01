@@ -75,7 +75,7 @@ struct TreemapView: View {
     @State private var pointer: CGPoint = .zero
 
     private static let gap: CGFloat = 2
-    private var total: Int64 { entries.reduce(0) { $0 + $1.size } }
+    private var total: Int64 { entries.map(\.size).clampedSum }
 
     var body: some View {
         GeometryReader { geo in
@@ -103,7 +103,7 @@ struct TreemapView: View {
         let color = ChartPalette.color(at: index)
         let inset = rect.insetBy(dx: Self.gap / 2, dy: Self.gap / 2)
         return RoundedRectangle(cornerRadius: min(4, inset.width / 4, inset.height / 4))
-            .fill(color.gradient) // cushion shading, like DirStat's
+            .fill(color.gradient)  // cushion shading, like DirStat's
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(hovered == index ? 0.9 : 0), lineWidth: 2))
             .overlay(alignment: .topLeading) { tileLabel(entry, size: inset.size) }
             .brightness(hovered == index ? 0.08 : 0)

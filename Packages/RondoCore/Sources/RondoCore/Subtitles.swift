@@ -14,10 +14,13 @@ public enum Subtitles {
             guard let timing = lines.firstIndex(where: { $0.contains("-->") }) else { return nil }
             let parts = lines[timing].components(separatedBy: "-->")
             guard parts.count == 2, let start = time(parts[0]),
-                  let end = time(parts[1].trimmingCharacters(in: .whitespaces).components(separatedBy: " ")[0]) else { return nil }
+                let end = time(parts[1].trimmingCharacters(in: .whitespaces).components(separatedBy: " ")[0])
+            else { return nil }
             return Cue(start: start, end: end, text: lines[(timing + 1)...].joined(separator: "\n"))
         }
     }
+
+    private static let maxSeconds: Double = 1000 * 3600
 
     /// Parses `HH:MM:SS,mmm`, `HH:MM:SS.mmm` or `MM:SS.mmm`.
     public static func time(_ raw: String) -> Double? {
@@ -25,7 +28,8 @@ public enum Subtitles {
         guard (2...3).contains(parts.count) else { return nil }
         let numbers = parts.compactMap { Double($0) }
         guard numbers.count == parts.count else { return nil }
-        return numbers.reduce(0) { $0 * 60 + $1 }
+        let seconds = numbers.reduce(0) { $0 * 60 + $1 }
+        return (0..<maxSeconds).contains(seconds) ? seconds : nil
     }
 
     static func stamp(_ t: Double, separator: String) -> String {
@@ -39,7 +43,8 @@ public enum Subtitles {
     }
 
     public static func vtt(_ cues: [Cue]) -> String {
-        "WEBVTT\n\n" + cues.map { "\(stamp($0.start, separator: ".")) --> \(stamp($0.end, separator: "."))\n\($0.text)\n" }
+        "WEBVTT\n\n"
+            + cues.map { "\(stamp($0.start, separator: ".")) --> \(stamp($0.end, separator: "."))\n\($0.text)\n" }
             .joined(separator: "\n")
     }
 

@@ -11,8 +11,9 @@ public enum MediaTools {
     public static func trim(_ url: URL, start: Double, end: Double) throws -> URL {
         guard end > start else { throw ConversionError("End must be after start") }
         let output = out(url, " trimmed")
-        try MediaEngine.encode([url], output: output, ext: ext(url), inputArgs: ["-ss", seconds(start)],
-                               extra: ["-t", seconds(end - start), "-map_metadata", "0"])
+        try MediaEngine.encode(
+            [url], output: output, ext: ext(url), inputArgs: ["-ss", seconds(start)],
+            extra: ["-t", seconds(end - start), "-map_metadata", "0"])
         return output
     }
 
@@ -45,11 +46,14 @@ public enum MediaTools {
         guard factor > 0 else { throw ConversionError("Speed must be positive") }
         let info = try MediaEngine.probe(url)
         let output = out(url, " \(factor.formatted())x")
-        try MediaEngine.encode([url], output: output, ext: ext(url),
-                               videoFilters: info.hasVideo ? ["setpts=PTS/\(factor)"] : [],
-                               audioFilters: info.hasAudio ? [atempoChain(factor)] : [])
+        try MediaEngine.encode(
+            [url], output: output, ext: ext(url),
+            videoFilters: info.hasVideo ? ["setpts=PTS/\(factor)"] : [],
+            audioFilters: info.hasAudio ? [atempoChain(factor)] : [])
         return output
     }
+
+    private static let maxSegments = 500.0
 
     /// Splits into `parts` equal pieces, or every `every` seconds when given.
     public static func split(_ url: URL, parts: Int? = nil, every: Double? = nil) throws -> [URL] {
@@ -57,11 +61,13 @@ public enum MediaTools {
         guard duration > 0 else { throw ConversionError("Can't read duration") }
         let length = every ?? duration / Double(max(parts ?? 2, 1))
         guard length > 0.05 else { throw ConversionError("Segments are too short") }
+        guard duration / length <= maxSegments else { throw ConversionError("That makes more than \(Int(maxSegments)) segments") }
         var outputs: [URL] = [], start = 0.0, index = 1
         while start < duration - 0.05 {
             let output = out(url, " part \(index)")
-            try MediaEngine.encode([url], output: output, ext: ext(url), inputArgs: ["-ss", seconds(start)],
-                                   extra: ["-t", seconds(min(length, duration - start))])
+            try MediaEngine.encode(
+                [url], output: output, ext: ext(url), inputArgs: ["-ss", seconds(start)],
+                extra: ["-t", seconds(min(length, duration - start))])
             outputs.append(output)
             start += length; index += 1
         }
@@ -78,9 +84,12 @@ public enum MediaTools {
         for (i, info) in infos.enumerated() {
             if isVideo {
                 let w = infos[0].width / 2 * 2, h = infos[0].height / 2 * 2
-                chains.append("[\(i):v]scale=\(w):\(h):force_original_aspect_ratio=decrease,pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v\(i)]")
-                chains.append(info.hasAudio ? "[\(i):a]aresample=44100,aformat=channel_layouts=stereo[a\(i)]"
-                                            : "anullsrc=r=44100:cl=stereo,atrim=0:\(info.duration)[a\(i)]")
+                chains.append(
+                    "[\(i):v]scale=\(w):\(h):force_original_aspect_ratio=decrease,pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v\(i)]")
+                chains.append(
+                    info.hasAudio
+                        ? "[\(i):a]aresample=44100,aformat=channel_layouts=stereo[a\(i)]"
+                        : "anullsrc=r=44100:cl=stereo,atrim=0:\(info.duration)[a\(i)]")
                 inputs += "[v\(i)][a\(i)]"
             } else {
                 chains.append("[\(i):a]aresample=44100,aformat=channel_layouts=stereo[a\(i)]")
@@ -89,8 +98,9 @@ public enum MediaTools {
         }
         let concat = "\(inputs)concat=n=\(urls.count):v=\(isVideo ? 1 : 0):a=1" + (isVideo ? "[v][a]" : "[a]")
         let maps = isVideo ? ["-map", "[v]", "-map", "[a]"] : ["-map", "[a]"]
-        try MediaEngine.encode(urls, output: output, ext: ext(urls[0]),
-                               filterComplex: (chains + [concat]).joined(separator: ";"), extra: maps)
+        try MediaEngine.encode(
+            urls, output: output, ext: ext(urls[0]),
+            filterComplex: (chains + [concat]).joined(separator: ";"), extra: maps)
         return output
     }
 
@@ -125,8 +135,9 @@ public enum MediaTools {
     /// EBU R128 loudness normalization.
     public static func normalize(_ url: URL, lufs: Double = -16) throws -> URL {
         let output = out(url, " normalized")
-        try MediaEngine.encode([url], output: output, ext: ext(url),
-                               audioFilters: ["loudnorm=I=\(lufs):TP=-1.5:LRA=11", "aresample=48000"])
+        try MediaEngine.encode(
+            [url], output: output, ext: ext(url),
+            audioFilters: ["loudnorm=I=\(lufs):TP=-1.5:LRA=11", "aresample=48000"])
         return output
     }
 
@@ -137,10 +148,10 @@ public enum MediaTools {
         guard info.hasAudio else { throw ConversionError("File has no audio") }
         let when = ranges.map { "between(t,\($0.lowerBound),\($0.upperBound))" }.joined(separator: "+")
         let graph = """
-        [0:a]volume=0:enable='\(when)'[muted];\
-        sine=frequency=1000:sample_rate=48000:duration=\(max(info.duration, 0.1)),volume=0.3,volume=0:enable='not(\(when))'[tone];\
-        [muted][tone]amix=inputs=2:duration=first:normalize=0[a]
-        """
+            [0:a]volume=0:enable='\(when)'[muted];\
+            sine=frequency=1000:sample_rate=48000:duration=\(max(info.duration, 0.1)),volume=0.3,volume=0:enable='not(\(when))'[tone];\
+            [muted][tone]amix=inputs=2:duration=first:normalize=0[a]
+            """
         let output = out(url, " bleeped")
         let maps = info.hasVideo ? ["-map", "0:v", "-map", "[a]"] : ["-map", "[a]"]
         if info.hasVideo {

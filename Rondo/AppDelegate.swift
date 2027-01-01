@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What the status item currently shows; identical redraws are skipped.
     private var renderedStatus: StatusRenderKey?
 
+    private static let dockExitDelay: TimeInterval = 0.4
+
     let eventTap = EventTapService()
     let permissions = PermissionCenter()
     let monitor = SystemMonitorService(defaults: AppEnvironment.defaults)
@@ -29,6 +31,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var autoLayout = AutoLayoutController(eventTap: eventTap)
     lazy var windowRing = WindowRingService(defaults: AppEnvironment.defaults, eventTap: eventTap, windowManager: windowManager)
     let settingsState = SettingsState()
+    let welcome = WelcomeState(defaults: AppEnvironment.defaults)
+    private lazy var welcomeWindow: AppWindowController = {
+        let controller = AppWindowController(
+            identifier: "welcome", title: "Welcome to Rondo",
+            size: WelcomeView.size, resizable: false, centered: true
+        ) { [unowned self] in
+            AnyView(self.withServices(WelcomeView { [weak self] in self?.finishWelcome() }).environment(self.welcome))
+        }
+        controller.onClose = { [weak self] in self?.welcome.finish() }  // closing it early means "not now", not "ask again"
+        return controller
+    }()
     private lazy var settingsWindow = AppWindowController(
         identifier: "settings", title: "Rondo Settings",
         size: SettingsView.minSize
@@ -61,10 +74,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate()
             return
         }
+        #if DEBUG  // writes files at a path from the command line, with Rondo's disk access
         if let dir = AppEnvironment.value(for: "--render-screenshots") {
-            do { try ScreenshotRenderer.run(to: URL(fileURLWithPath: dir)) } catch { NSLog("Rondo: screenshots failed: \(error)") }
+            do { try ScreenshotRenderer.run(to: URL(fileURLWithPath: dir)) } catch { NSLog("%@", "Rondo: screenshots failed: \(error)") }
             exit(0)
         }
+        #endif
+        // process-wide: a frozen app must not freeze Rondo for the default 6 s per call
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         KeyboardLayout.refresh()
         NSApp.applicationIconImage = AppIcon.image  // Dock/⌘Tab while a window is open, despite cached icons
         DistributedNotificationCenter.default().addObserver(
@@ -99,8 +116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // UI tests must not install global drag monitors or pop up onboarding
         if !AppEnvironment.isUITesting && !AppEnvironment.usesDemoData {
             converter.apply()
-            // first launch without Mole: explain the feature and how to install it, once
-            if !mole.isInstalled, !mole.hasOnboarded { open(.diskClean) }
+            if converter.settings.hasOnboarded { welcome.finish() }  // used Rondo before the wizard existed
+            if !welcome.isDone { open(.welcome) }
         }
         if !AppEnvironment.usesIsolatedDefaults { updates.start() }
         observeModes()
@@ -232,7 +249,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             diskCleanWindow.show()
         case .about:
             aboutWindow.show()
+        case .welcome:
+            welcomeWindow.show()
         }
+    }
+
+    /// Ends on the real thing: the popover opens under the icon the last step describes.
+    private func finishWelcome() {
+        welcomeWindow.close()
+        // Rondo leaves the Dock as the window closes, and that would dismiss a popover opened right away
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dockExitDelay) { [weak self] in self?.showPopover() }
     }
 
     // MARK: - Popover
@@ -287,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if AppEnvironment.value(for: "--open-system-monitor") != nil { open(.systemMonitor) }
         if AppEnvironment.value(for: "--open-disk-clean") != nil { open(.diskClean) }
         if AppEnvironment.value(for: "--open-about") != nil { open(.about) }
+        if AppEnvironment.value(for: "--open-welcome") != nil { open(.welcome) }
         guard let tab = AppEnvironment.value(for: "--open-popover-window") else { return }
         if let index = AppTab.allCases.first(where: { $0.title.lowercased() == tab.lowercased() }) { popoverState.select(index) }
         let window = NSWindow(

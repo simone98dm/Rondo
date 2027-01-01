@@ -45,8 +45,11 @@ final class PopoverUITests: XCTestCase {
         let app = launch(["--open-settings=files"])
         let settings = app.windows["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.descendants(matching: .any)["Open wheels while dragging files"].firstMatch.click()
+        // the popover window can cover the switch: bring Settings to the front, then the popover again
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).click()
+        settings.switches["Open wheels while dragging files"].firstMatch.click()
         let window = app.windows["Rondo"]
+        settings.buttons[XCUIIdentifierCloseWindow].click()
         window.buttons["Files"].click()
         XCTAssertTrue(window.buttons["Turn On"].waitForExistence(timeout: 3))
         window.buttons["Turn On"].click()

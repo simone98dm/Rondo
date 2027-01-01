@@ -8,7 +8,8 @@ public enum Metadata {
     public static func fields(for category: FileCategory?) -> [(String, String)] {
         switch category {
         case .image: return [("title", "Title"), ("description", "Description"), ("artist", "Artist"), ("copyright", "Copyright"), ("date", "Date Taken")]
-        case .audio, .video: return [("title", "Title"), ("artist", "Artist"), ("album", "Album"), ("date", "Year"), ("genre", "Genre"), ("comment", "Comment")]
+        case .audio, .video:
+            return [("title", "Title"), ("artist", "Artist"), ("album", "Album"), ("date", "Year"), ("genre", "Genre"), ("comment", "Comment")]
         case .pdf: return [("title", "Title"), ("author", "Author"), ("subject", "Subject"), ("keywords", "Keywords")]
         default: return []
         }
@@ -27,8 +28,10 @@ public enum Metadata {
         case .pdf:
             let attrs = try PDFEngine.document(url).documentAttributes ?? [:]
             var result: [String: String] = [:]
-            let map: [(PDFDocumentAttribute, String)] = [(.titleAttribute, "title"), (.authorAttribute, "author"), (.subjectAttribute, "subject"),
-                                                        (.keywordsAttribute, "keywords"), (.creatorAttribute, "creator"), (.producerAttribute, "producer")]
+            let map: [(PDFDocumentAttribute, String)] = [
+                (.titleAttribute, "title"), (.authorAttribute, "author"), (.subjectAttribute, "subject"),
+                (.keywordsAttribute, "keywords"), (.creatorAttribute, "creator"), (.producerAttribute, "producer"),
+            ]
             for (attr, key) in map {
                 if let s = attrs[attr] as? String { result[key] = s }
                 if let list = attrs[attr] as? [String] { result[key] = list.joined(separator: ", ") }
@@ -70,16 +73,41 @@ public enum Metadata {
         case .pdf:
             let doc = try PDFEngine.document(url)
             var attrs = doc.documentAttributes ?? [:]
-            let map: [String: PDFDocumentAttribute] = ["title": .titleAttribute, "author": .authorAttribute, "subject": .subjectAttribute, "keywords": .keywordsAttribute]
+            let map: [String: PDFDocumentAttribute] = [
+                "title": .titleAttribute, "author": .authorAttribute, "subject": .subjectAttribute, "keywords": .keywordsAttribute,
+            ]
             for (key, value) in values {
                 guard let attr = map[key] else { continue }
                 attrs[attr] = key == "keywords" ? value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as Any : value
             }
             doc.documentAttributes = attrs
-            guard doc.write(to: output) else { throw ConversionError("Failed writing PDF") }
+            try writePDF(doc, to: output)
         default: throw ConversionError("No metadata support for \(url.lastPathComponent)")
         }
         return output
+    }
+
+    /// Writes `doc` without its XMP packets: PDFKit copies them, with the old author and title inside.
+    /// They are blanked in place, so nothing else in the file moves.
+    static func writePDF(_ doc: PDFDocument, to output: URL) throws {
+        guard doc.write(to: output) else { throw ConversionError("Failed writing PDF") }
+        var data = try Data(contentsOf: output)
+        var position = data.startIndex
+        while let name = data.range(of: Data("/Metadata".utf8), in: position..<data.endIndex) {
+            position = name.upperBound
+            // "/Type /Metadata" marks the packet itself; the catalog only has "/Metadata 2 0 R"
+            let before = String(decoding: data[max(data.startIndex, name.lowerBound - 8)..<name.lowerBound], as: UTF8.self)
+            guard before.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("/Type"),
+                let objectEnd = data.range(of: Data("endobj".utf8), in: position..<data.endIndex),
+                let start = data.range(of: Data("stream".utf8), in: position..<objectEnd.lowerBound),
+                let end = data.range(of: Data("endstream".utf8), in: start.upperBound..<data.endIndex)
+            else { continue }
+            // keep the line break after "stream"
+            let body = min(start.upperBound + 2, end.lowerBound)..<end.lowerBound
+            data.replaceSubrange(body, with: Data(repeating: 0x20, count: body.count))
+            position = end.upperBound
+        }
+        try data.write(to: output)
     }
 
     static func writeImage(_ url: URL, values: [String: String], output: URL) throws {
@@ -98,6 +126,18 @@ public enum Metadata {
         set(&tiff, kCGImagePropertyTIFFCopyright, "copyright")
         set(&iptc, kCGImagePropertyIPTCCopyrightNotice, "copyright")
         set(&exif, kCGImagePropertyExifDateTimeOriginal, "date")
+        // cameras store these twice: a changed or cleared value must not survive in the copy
+        let current = readImage(url)
+        func isChanged(_ field: String) -> Bool { values[field].map { $0 != current[field] ?? "" } ?? false }
+        if isChanged("artist") { iptc[kCGImagePropertyIPTCByline] = nil }
+        if isChanged("date") {
+            exif[kCGImagePropertyExifDateTimeDigitized] = nil
+            tiff[kCGImagePropertyTIFFDateTime] = nil
+            for key in [
+                kCGImagePropertyIPTCDateCreated, kCGImagePropertyIPTCTimeCreated, kCGImagePropertyIPTCDigitalCreationDate,
+                kCGImagePropertyIPTCDigitalCreationTime,
+            ] { iptc[key] = nil }
+        }
         props[kCGImagePropertyTIFFDictionary] = tiff
         props[kCGImagePropertyExifDictionary] = exif
         props[kCGImagePropertyIPTCDictionary] = iptc
@@ -117,12 +157,17 @@ public enum Metadata {
         switch Formats.category(of: url) {
         case .image: try ImageEngine.write(try ImageEngine.load(url), to: output, ext: imageOutputExt(url), quality: 0.95, metadata: nil)
         case .audio, .video:
-            try Shell.ffmpeg(["-i", url.path, "-map", "0", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
-                              "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", output.path])
+            // only these streams: data tracks and attachments can hold GPS positions, cover pictures (not in "V") their own metadata
+            let streams = Formats.category(of: url) == .audio ? ["-map", "0:a"] : ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?"]
+            try Shell.ffmpeg(
+                ["-i", url.path] + streams + [
+                    "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
+                    "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", output.path,
+                ])
         case .pdf:
             let doc = try PDFEngine.document(url)
             doc.documentAttributes = [:]
-            guard doc.write(to: output) else { throw ConversionError("Failed writing PDF") }
+            try writePDF(doc, to: output)
         default: throw ConversionError("No metadata support for \(url.lastPathComponent)")
         }
         return output

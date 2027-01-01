@@ -10,6 +10,7 @@ final class UpdateChecker {
     }
 
     static let latestReleaseURL = URL(string: "https://api.github.com/repos/simone98dm/rondo/releases/latest")!
+    static let releasePageURL = URL(string: "https://github.com/simone98dm/rondo/releases/latest")!
     static let checkInterval: TimeInterval = 24 * 60 * 60
     /// How often we look whether a check is due; survives sleep better than one 24 h timer.
     private static let pollInterval: TimeInterval = 60 * 60
@@ -65,7 +66,7 @@ final class UpdateChecker {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-                NSLog("Rondo: update check got HTTP \(status)")
+                NSLog("%@", "Rondo: update check got HTTP \(status)")
                 if isUserInitiated { inform("Couldn't check for updates", "GitHub answered with HTTP \(status). Try again later.") }
                 return
             }
@@ -79,7 +80,7 @@ final class UpdateChecker {
             }
         } catch {
             // offline or GitHub down: lastCheck stays old, so the next poll retries
-            NSLog("Rondo: update check failed: \(error)")
+            NSLog("%@", "Rondo: update check failed: \(error)")
             if isUserInitiated { inform("Couldn't check for updates", error.localizedDescription) }
         }
     }
@@ -99,7 +100,7 @@ final class UpdateChecker {
         alert.addButton(withTitle: "Download")
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
-        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.htmlURL) }
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(Self.releasePageURL) }
     }
 
     /// Compares dotted versions numerically; a leading "v" is ignored ("v2.10.0" > "2.9.1").
@@ -117,10 +118,6 @@ final class UpdateChecker {
 
     private struct Release: Decodable {
         let tagName: String
-        let htmlURL: URL
-        enum CodingKeys: String, CodingKey {
-            case tagName = "tag_name"
-            case htmlURL = "html_url"
-        }
+        enum CodingKeys: String, CodingKey { case tagName = "tag_name" }
     }
 }

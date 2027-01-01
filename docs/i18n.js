@@ -47,7 +47,7 @@ window.I18N = {
     'pv.r4b': 'Solo un controllo giornaliero degli aggiornamenti, disattivabile. Nessuna analytics.',
     'in.title': 'Pronto <i>in un minuto.</i>',
     'in.s1': 'Scarica l\'ultimo <code>Rondo.zip</code> da GitHub Releases e sposta Rondo in Applicazioni.',
-    'in.s2': 'L\'app non è notarizzata: la prima volta, clic destro → <b>Apri</b>.',
+    'in.s2': 'L\'app non è notarizzata: se macOS la blocca, apri Impostazioni di Sistema → Privacy e sicurezza e fai clic su <b>Apri comunque</b>.',
     'in.s3': 'Cerca l\'anello nella barra dei menu. Concedi Accessibilità quando vuoi le funzioni per le finestre.',
     'in.s4': 'Facoltativo, per Disk Clean, video, audio e WebP:',
     'in.req': 'Richiede macOS 26 Tahoe o successivo',

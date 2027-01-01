@@ -45,6 +45,12 @@ struct GeneralPane: View {
                     Label("About Rondo…", systemImage: "info.circle")
                 }
                 .pointerStyle(.link)
+                Button {
+                    popover.open(.welcome)
+                } label: {
+                    Label("Show Welcome…", systemImage: "hand.wave")
+                }
+                .pointerStyle(.link)
                 Link(destination: URL(string: "https://github.com/simone98dm/rondo")!) {
                     Label("Project on GitHub", systemImage: "arrow.up.forward.square")
                 }
@@ -71,7 +77,7 @@ struct GeneralPane: View {
                 ring.reset()
                 converter.settings.reset()
                 updates.reset()
-                converter.apply(showOnboarding: false)
+                converter.apply()
                 toasts.show("All settings were reset")
             }
         } message: {

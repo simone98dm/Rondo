@@ -79,7 +79,7 @@ Settings → **Now** has a live preview on light and dark menu bars.
 **Popover (Now tab)**
 - **CPU · Memory · Disk** rings. The level shows as both colour and text ("High", "Critical").
 - Click the CPU or Memory ring for the full monitor, or the Disk ring for Disk Clean.
-- Network download and upload rates.
+- Network download and upload rates, plus your local IP (select it to copy).
 - **Top apps** by memory or CPU, with each app's helper processes grouped under it, and a quit button.
 
 **System Monitor window** (from the rings, *All Processes*, or the right-click menu)
@@ -102,7 +102,7 @@ Settings → **Now** has a live preview on light and dark menu bars.
 
 Disk analysis and cleanup are powered by [Mole](https://github.com/tw93/mole), a free open-source CLI. Rondo ships no cleaning logic of its own: it runs `mo`, reads its previews and charts the results.
 
-- **Setup:** install Mole with `brew install mole`. On first launch without it, Rondo opens Disk Clean with the install command to copy. The Disk features stay off until `mo` is found (Settings → Setup → **Check Again**).
+- **Setup:** install Mole with `brew install mole`. Until then, Disk Clean shows the install command to copy. The Disk features stay off until `mo` is found (Settings → Setup → **Check Again**).
 - Open it from the **Disk** ring in the popover or from the right-click menu.
 - **Disk Clean** has three modes:
   - **Overview:** free space, a home-folder donut (`mo analyze --json ~`), Mole's heavy locations (cleanable caches marked), and a folder explorer. Switch the explorer between **UI**, a treemap that fills the window where each tile's area is its size (hover for name, size and share; click a folder to open it), and **List**, an expandable tree. Every folder is analyzed by Mole the first time you open it.
@@ -239,7 +239,7 @@ A regular window (⌘,) with a searchable sidebar:
 | **Full Disk Access** *(optional)* | Mole reading protected folders such as the Trash | Mole skips those folders |
 | **Automation** *(asked on first use)* | Converting Pages, Keynote and Numbers files | Those formats are unavailable |
 
-Grant them in System Settings → Privacy & Security. Rondo notices the change by itself; there's no need to relaunch.
+Grant them in System Settings → Privacy & Security. The welcome wizard and Settings → Setup ask for them with **Allow…**. Rondo notices the change by itself; for some permissions macOS asks to quit and reopen it.
 
 ---
 
@@ -264,9 +264,9 @@ open dist/Rondo.app
 Or open `Rondo.xcodeproj` in Xcode and press **⌘R**. The File Converter engine is a local Swift package (`Packages/RondoCore`) that Xcode resolves automatically. No Apple developer account is needed: builds are signed ad hoc. To sign with your own team, see [Code signing](CONTRIBUTING.md#code-signing).
 
 First launch:
-1. Look for the ring icon in the menu bar.
-2. Grant **Accessibility** when you want the window features (Settings → Setup shows what's missing).
-3. The app is not notarized: right-click → **Open** the first time if Gatekeeper complains.
+1. A welcome wizard shows what Rondo does and asks for the permissions you want to give. Open it again from Settings → General → **Show Welcome…**.
+2. Look for the ring icon in the menu bar. Settings → Setup shows what's still missing.
+3. The app is not notarized. If macOS blocks a downloaded copy, open System Settings → Privacy & Security and click **Open Anyway**.
 
 ---
 
@@ -305,6 +305,7 @@ Launch flags used by tests and tools:
 | `--open-system-monitor` | System Monitor window |
 | `--open-disk-clean[=clean\|optimize]` | Disk Clean window, on Overview or the given mode |
 | `--open-about` | About window |
+| `--open-welcome` | Welcome wizard |
 
 ---
 

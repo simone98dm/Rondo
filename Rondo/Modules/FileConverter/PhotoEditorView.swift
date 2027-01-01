@@ -5,6 +5,8 @@ import SwiftUI
 /// Crop / adjust / annotate / redact editor. Produces a `PhotoEdit`; the core renders it at full resolution.
 struct PhotoEditorView: View {
     let url: URL
+    /// Other selected images that get the same edit.
+    let otherCount: Int
     let onSave: (PhotoEdit) -> Void
     let onCancel: () -> Void
 
@@ -18,16 +20,29 @@ struct PhotoEditorView: View {
     @State private var text = "Text"
     @State private var preview: NSImage?
     @State private var loadError: String?
-    private let source: CGImage?
+    @State private var source: CGImage?
 
-    init(url: URL, mode: PhotoEditor.Mode, onSave: @escaping (PhotoEdit) -> Void, onCancel: @escaping () -> Void) {
-        self.url = url; self.onSave = onSave; self.onCancel = onCancel
+    init(url: URL, otherCount: Int = 0, mode: PhotoEditor.Mode, onSave: @escaping (PhotoEdit) -> Void, onCancel: @escaping () -> Void) {
+        self.url = url; self.otherCount = otherCount; self.onSave = onSave; self.onCancel = onCancel
         _mode = State(initialValue: mode)
-        // Work on a downscaled copy for interactive preview; normalized coordinates carry over to full size.
-        let full = try? ImageEngine.load(url)
-        source = full.map { image in
-            let scale = min(1, 1400 / Double(max(image.width, image.height)))
-            return ImageEngine.resized(image, width: Int(Double(image.width) * scale), height: Int(Double(image.height) * scale))
+    }
+
+    /// Works on a downscaled copy for interactive preview; normalized coordinates carry over to full size.
+    /// Decoding a large photo takes a while, so it stays off the main thread.
+    private func load() async {
+        let url = url
+        let result = await Task.detached(priority: .userInitiated) {
+            Result {
+                let image = try ImageEngine.load(url)
+                let scale = min(1, 1400 / Double(max(image.width, image.height)))
+                return ImageEngine.resized(image, width: max(1, Int(Double(image.width) * scale)), height: max(1, Int(Double(image.height) * scale)))
+            }
+        }.value
+        switch result {
+        case .success(let image):
+            source = image
+            render()
+        case .failure(let error): loadError = error.localizedDescription
         }
     }
 
@@ -42,16 +57,22 @@ struct PhotoEditorView: View {
             controls.frame(height: 110)
 
             HStack {
-                Button("Reset") { edit = PhotoEdit(); render() }
+                Button("Reset") {
+                    edit = PhotoEdit(); render()
+                }
                 Button("Undo Shape") { if !edit.shapes.isEmpty { edit.shapes.removeLast(); render() } }.disabled(edit.shapes.isEmpty)
                 Spacer()
+                if otherCount > 0 {
+                    Label("Also applied to \(otherCount) more, in the same place", systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                }
                 Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)
                 Button("Save Copy") { onSave(edit) }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .disabled(edit.isIdentity)
+                    .disabled(edit.isIdentity || source == nil)
             }
         }
         .padding(16)
-        .onAppear(perform: render)
+        .task { await load() }
         .onChange(of: edit) { render() }
     }
 
@@ -67,15 +88,19 @@ struct PhotoEditorView: View {
                 }
                 .frame(width: fit.width, height: fit.height)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 2).onChanged { drag in
-                    draft = normalized(drag.startLocation, drag.location, in: fit.size)
-                }.onEnded { drag in
-                    commit(normalized(drag.startLocation, drag.location, in: fit.size))
-                    draft = nil
-                })
+                .gesture(
+                    DragGesture(minimumDistance: 2).onChanged { drag in
+                        draft = normalized(drag.startLocation, drag.location, in: fit.size)
+                    }.onEnded { drag in
+                        commit(normalized(drag.startLocation, drag.location, in: fit.size))
+                        draft = nil
+                    }
+                )
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            } else if let loadError {
+                Text(loadError).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Text(loadError ?? "Can't open this image").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().controlSize(.small).accessibilityLabel("Opening image").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color.black.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -84,8 +109,10 @@ struct PhotoEditorView: View {
     @ViewBuilder private func overlay(size: CGSize) -> some View {
         if let crop = (mode == .crop ? draft : nil) ?? edit.crop {
             let r = denormalized(crop, in: size)
-            Path { p in p.addRect(CGRect(origin: .zero, size: size)); p.addRect(r) }
-                .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
+            Path { p in
+                p.addRect(CGRect(origin: .zero, size: size)); p.addRect(r)
+            }
+            .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
             Rectangle().stroke(Color.white, lineWidth: 1.5).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
         }
         if let draft, mode != .crop {
@@ -104,12 +131,22 @@ struct PhotoEditorView: View {
                     Text("Free").tag(CGFloat?.none)
                     Text("1:1").tag(CGFloat?(1)); Text("4:3").tag(CGFloat?(4.0 / 3)); Text("16:9").tag(CGFloat?(16.0 / 9))
                 }.frame(width: 160)
-                Button { edit.rotation = (edit.rotation + 270) % 360 } label: { Label("Rotate Left", systemImage: "rotate.left") }
-                Button { edit.rotation = (edit.rotation + 90) % 360 } label: { Label("Rotate Right", systemImage: "rotate.right") }
+                Button {
+                    edit.rotation = (edit.rotation + 270) % 360
+                } label: {
+                    Label("Rotate Left", systemImage: "rotate.left")
+                }
+                Button {
+                    edit.rotation = (edit.rotation + 90) % 360
+                } label: {
+                    Label("Rotate Right", systemImage: "rotate.right")
+                }
                 Toggle("Flip", isOn: $edit.flipHorizontal)
                 Button("Clear Crop") { edit.crop = nil }.disabled(edit.crop == nil)
             }
-            .overlay(alignment: .bottom) { Text("Drag on the image to choose the crop. Rotation \(edit.rotation)°").font(.caption).foregroundStyle(.secondary).offset(y: 30) }
+            .overlay(alignment: .bottom) {
+                Text("Drag on the image to choose the crop. Rotation \(edit.rotation)°").font(.caption).foregroundStyle(.secondary).offset(y: 30)
+            }
         case .adjust:
             Grid(alignment: .leading, verticalSpacing: 4) {
                 slider("Brightness", $edit.brightness, -1...1)
@@ -135,7 +172,12 @@ struct PhotoEditorView: View {
                     Text("Blur").tag(PhotoEdit.Shape.Kind.blur)
                 }.pickerStyle(.segmented).frame(width: 300)
             }
-            .overlay(alignment: .bottom) { Text("Drag over what you want hidden").font(.caption).foregroundStyle(.secondary).offset(y: 30) }
+            .overlay(alignment: .bottom) {
+                Text(
+                    redactKind == .blackout
+                        ? "Drag over what you want hidden" : "Pixelated or blurred text can sometimes be recovered. Use Black Box for secrets."
+                ).font(.caption).foregroundStyle(.secondary).offset(y: 30)
+            }
         }
     }
 
@@ -154,8 +196,9 @@ struct PhotoEditorView: View {
     }
 
     private func normalized(_ a: CGPoint, _ b: CGPoint, in size: CGSize) -> CGRect {
-        var rect = CGRect(x: min(a.x, b.x) / size.width, y: min(a.y, b.y) / size.height,
-                          width: abs(a.x - b.x) / size.width, height: abs(a.y - b.y) / size.height)
+        var rect = CGRect(
+            x: min(a.x, b.x) / size.width, y: min(a.y, b.y) / size.height,
+            width: abs(a.x - b.x) / size.width, height: abs(a.y - b.y) / size.height)
         if mode == .crop, let aspect {
             // Keep pixel aspect: height in normalized units depends on the image's own ratio.
             rect.size.height = rect.width * size.width / aspect / size.height
@@ -190,7 +233,7 @@ struct PhotoEditorView: View {
 
     /// Preview shows adjustments and shapes in original framing; crop/rotation apply on save.
     private func render() {
-        guard let source else { loadError = "Can't open \(url.lastPathComponent)"; return }
+        guard let source else { return }
         var previewEdit = edit
         previewEdit.crop = nil
         previewEdit.rotation = 0

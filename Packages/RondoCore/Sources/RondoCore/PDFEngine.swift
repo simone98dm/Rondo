@@ -18,19 +18,26 @@ public enum PDFEngine {
         return try render(page, dpi: dpi)
     }
 
+    private static let maxPageSide: CGFloat = 30_000
+
     static func render(_ page: CGPDFPage, dpi: CGFloat) throws -> CGImage {
         let box = page.getBoxRect(.cropBox)
         let rotated = page.rotationAngle % 180 != 0
         let scale = dpi / 72
         let size = CGSize(width: (rotated ? box.height : box.width) * scale, height: (rotated ? box.width : box.height) * scale)
-        guard let ctx = ImageEngine.context(width: Int(size.width), height: Int(size.height)) else {
+        // the page size comes from the file: check it before Int(), which crashes on huge or invalid numbers
+        guard (1...maxPageSide).contains(size.width), (1...maxPageSide).contains(size.height),
+            let ctx = ImageEngine.context(width: Int(size.width), height: Int(size.height))
+        else {
             throw ConversionError("Page too large to render")
         }
         ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         ctx.fill(CGRect(origin: .zero, size: size))
         ctx.scaleBy(x: scale, y: scale)
-        ctx.concatenate(page.getDrawingTransform(.cropBox, rect: CGRect(origin: .zero, size: CGSize(width: size.width / scale, height: size.height / scale)),
-                                                 rotate: 0, preserveAspectRatio: true))
+        ctx.concatenate(
+            page.getDrawingTransform(
+                .cropBox, rect: CGRect(origin: .zero, size: CGSize(width: size.width / scale, height: size.height / scale)),
+                rotate: 0, preserveAspectRatio: true))
         ctx.drawPDFPage(page)
         guard let image = ctx.makeImage() else { throw ConversionError("Render failed") }
         return image
@@ -91,8 +98,10 @@ public enum PDFEngine {
         let rows = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-            .map { $0.components(separatedBy: "\t").flatMap { $0.components(separatedBy: "  ") }
-                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+            .map {
+                $0.components(separatedBy: "\t").flatMap { $0.components(separatedBy: "  ") }
+                    .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            }
         return Sheet(name: name, rows: rows)
     }
 

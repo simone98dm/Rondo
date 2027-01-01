@@ -60,24 +60,19 @@ final class MoleService {
     var isInstalled: Bool { executable != nil }
     var isBusy: Bool { running != nil }
 
-    /// Set once Rondo has shown the "install Mole" onboarding, so it isn't shown on every launch.
-    var hasOnboarded: Bool {
-        get { access(keyPath: \.hasOnboarded); return defaults.bool(forKey: Self.onboardedKey) }
-        set { withMutation(keyPath: \.hasOnboarded) { defaults.set(newValue, forKey: Self.onboardedKey) } }
-    }
-
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let locate: () -> String?
     @ObservationIgnored private let runner: Runner
     @ObservationIgnored private let cleanListURL: URL
-    private static let onboardedKey = "rondo.mole.hasOnboarded"
-    /// Settings of the removed built-in Disk Clean (custom targets, unticked targets), dropped on launch.
-    private static let obsoleteKeys = ["rondo.diskClean.customTargets", "rondo.diskClean.deselected"]
+    /// Settings of removed features, dropped on launch.
+    private static let obsoleteKeys = ["rondo.diskClean.customTargets", "rondo.diskClean.deselected", "rondo.mole.hasOnboarded"]
 
-    init(defaults: UserDefaults,
-         locate: @escaping () -> String? = { Shell.which("mo") },
-         runner: @escaping Runner = MoleService.runProcess,
-         cleanListURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/mole/clean-list.txt")) {
+    init(
+        defaults: UserDefaults,
+        locate: @escaping () -> String? = { Shell.which("mo") },
+        runner: @escaping Runner = MoleService.runProcess,
+        cleanListURL: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/mole/clean-list.txt")
+    ) {
         self.defaults = defaults
         self.locate = locate
         self.runner = runner
@@ -113,7 +108,7 @@ final class MoleService {
         guard cleanPreview != nil else { return }
         guard let output = await run(.clean) else { return }
         finishRun(.clean, output)
-        cleanPreview = nil // stale: the real run rescanned and removed files
+        cleanPreview = nil  // stale: the real run rescanned and removed files
         folders = [:]
         await analyze()
         await loadFolder(Self.homePath)
@@ -152,8 +147,9 @@ final class MoleService {
             folderErrors[path] = nil
             if path == Self.homePath { analyzedAt = Date() }
         } catch {
-            NSLog("Rondo: mo analyze \(path) failed: \(error)")
-            folderErrors[path] = error is DecodingError
+            NSLog("%@", "Rondo: mo analyze \(path) failed: \(error)")
+            folderErrors[path] =
+                error is DecodingError
                 ? "Mole returned an analysis Rondo couldn't read. Update Mole with `brew upgrade mole`."
                 : MoleReport.stripANSI(error.localizedDescription)
         }
@@ -191,19 +187,26 @@ final class MoleService {
         do {
             return try await runner(executable, action.arguments)
         } catch {
-            NSLog("Rondo: mo \(action.arguments.joined(separator: " ")) failed: \(error)")
+            NSLog("%@", "Rondo: mo \(action.arguments.joined(separator: " ")) failed: \(error)")
             errorMessage = MoleReport.stripANSI(error.localizedDescription)
             return nil
         }
     }
 
+    /// Only what Mole needs. `mo` is a shell script running with Rondo's disk access, and variables such as
+    /// BASH_ENV would let whoever launched Rondo run code in it. System folders come first on PATH: any program
+    /// of the user can write to Homebrew's.
+    nonisolated static func childEnvironment(from parent: [String: String]) -> [String: String] {
+        let allowed: Set = ["HOME", "USER", "LOGNAME", "TMPDIR", "SHELL", "LANG", "LC_ALL"]
+        return parent.filter { allowed.contains($0.key) }.merging([
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin", "NO_COLOR": "1",
+        ]) { $1 }
+    }
+
     /// Runs `mo` off the main thread with stdin closed (non-interactive mode) and Homebrew on PATH,
     /// since an app launched from Finder gets a minimal PATH that Mole's helpers aren't on.
     nonisolated static let runProcess: Runner = { executable, arguments in
-        var environment = Foundation.ProcessInfo.processInfo.environment
-        let path = environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + path
-        environment["NO_COLOR"] = "1"
+        let environment = childEnvironment(from: Foundation.ProcessInfo.processInfo.environment)
         return try await Task.detached(priority: .userInitiated) {
             try Shell.run(executable, arguments, environment: environment)
         }.value

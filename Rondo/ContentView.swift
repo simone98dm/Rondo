@@ -28,6 +28,7 @@ final class PopoverState {
         case systemMonitor
         case diskClean
         case about
+        case welcome
     }
 
     /// Opens a window outside the popover (wired by AppDelegate).

@@ -127,7 +127,7 @@ final class WindowManagerService {
         guard
             AXUIElementCopyAttributeValue(
                 systemElement, kAXFocusedApplicationAttribute as CFString, &focusedApp
-            ) == .success, let app = focusedApp
+            ) == .success, let app = focusedApp, CFGetTypeID(app) == AXUIElementGetTypeID()  // another app answers: check the type
         else { return nil }
         return focusedWindow(of: app as! AXUIElement)
     }
@@ -137,7 +137,7 @@ final class WindowManagerService {
         guard
             AXUIElementCopyAttributeValue(
                 app, kAXFocusedWindowAttribute as CFString, &focusedWindow
-            ) == .success, let window = focusedWindow
+            ) == .success, let window = focusedWindow, CFGetTypeID(window) == AXUIElementGetTypeID()
         else { return nil }
         return (window as! AXUIElement)
     }
@@ -148,7 +148,8 @@ final class WindowManagerService {
         var sizeValue: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &positionValue) == .success,
             AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeValue) == .success,
-            let positionValue, let sizeValue
+            let positionValue, let sizeValue,
+            CFGetTypeID(positionValue) == AXValueGetTypeID(), CFGetTypeID(sizeValue) == AXValueGetTypeID()
         else { return nil }
         var origin = CGPoint.zero
         var size = CGSize.zero

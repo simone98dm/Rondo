@@ -14,9 +14,11 @@ final class FileConverterController: NSObject {
     @ObservationIgnored private let startMonitor: (DragMonitor) -> Void
     @ObservationIgnored private let stopMonitor: (DragMonitor) -> Void
 
-    init(settings: ConverterSettings = .shared,
-         startMonitor: @escaping (DragMonitor) -> Void = { $0.start() },
-         stopMonitor: @escaping (DragMonitor) -> Void = { $0.stop() }) {
+    init(
+        settings: ConverterSettings = .shared,
+        startMonitor: @escaping (DragMonitor) -> Void = { $0.start() },
+        stopMonitor: @escaping (DragMonitor) -> Void = { $0.stop() }
+    ) {
         self.settings = settings
         self.startMonitor = startMonitor
         self.stopMonitor = stopMonitor
@@ -28,11 +30,10 @@ final class FileConverterController: NSObject {
     private(set) var isRunning = false
 
     /// Starts or stops watching drags to match the master switch.
-    func apply(showOnboarding: Bool = true) {
+    func apply() {
         if settings.isEnabled, !isRunning {
             startMonitor(monitor)
             isRunning = true
-            if showOnboarding, !settings.hasOnboarded { showOnboardingWindow() }
         } else if !settings.isEnabled, isRunning {
             stopMonitor(monitor)
             isRunning = false
@@ -123,8 +124,8 @@ final class FileConverterController: NSObject {
     @objc func showOnboarding() { showOnboardingWindow() }
 
     private func showOnboardingWindow() {
-        windows.present("File Converter", size: NSSize(width: 460, height: 420)) { [settings] close in
-            OnboardingView { settings.hasOnboarded = true; close() }
+        windows.present("File Converter", size: NSSize(width: 460, height: 420)) { close in
+            OnboardingView(onDone: close)
         }
     }
 
@@ -165,7 +166,7 @@ final class FileConverterController: NSObject {
             if let tool = Tools.tool(id) {
                 open(tool, urls, point)
             } else if let action = FileAction(rawValue: id) {
-                run(action, urls, point) // "open in" entries on the Tools wheel
+                run(action, urls, point)  // "open in" entries on the Tools wheel
             }
         case .actions: if let action = FileAction(rawValue: id) { run(action, urls, point) }
         }
@@ -175,30 +176,43 @@ final class FileConverterController: NSObject {
         switch tool.editor {
         case .photo(let mode):
             windows.present(tool.name, size: NSSize(width: 760, height: 640)) { [jobs] close in
-                PhotoEditorView(url: urls[0], mode: mode, onSave: { edit in
-                    close()
-                    let json = String(decoding: (try? JSONEncoder().encode(edit)) ?? Data("{}".utf8), as: UTF8.self)
-                    jobs.runTool(tool, urls: urls, params: ["edit": json], near: point)
-                }, onCancel: close)
+                PhotoEditorView(
+                    url: urls[0], otherCount: urls.count - 1, mode: mode,
+                    onSave: { edit in
+                        close()
+                        let json = String(decoding: (try? JSONEncoder().encode(edit)) ?? Data("{}".utf8), as: UTF8.self)
+                        jobs.runTool(tool, urls: urls, params: ["edit": json], near: point)
+                    }, onCancel: close)
             }
         case .pdfPages:
             windows.present("\(tool.name) — \(urls[0].lastPathComponent)", size: NSSize(width: 520, height: 560)) { [jobs] close in
-                PDFPagesView(url: urls[0], onSave: { order in
-                    close()
-                    jobs.runTool(tool, urls: [urls[0]], params: ["order": order], near: point)
-                }, onCancel: close)
+                PDFPagesView(
+                    url: urls[0],
+                    onSave: { order in
+                        close()
+                        jobs.runTool(tool, urls: [urls[0]], params: ["order": order], near: point)
+                    }, onCancel: close)
             }
-        case nil where tool.parameters(for: urls).isEmpty:
-            jobs.runTool(tool, urls: urls, params: [:], near: point)
         case nil:
-            // Header + buttons, plus one grouped-form row per parameter.
-            let height = 170 + 56 * CGFloat(tool.parameters(for: urls).count)
-            windows.present(tool.name, size: NSSize(width: 440, height: height)) { [jobs] close in
-                ToolForm(tool: tool, urls: urls, onRun: { params in
+            Task {
+                // can run ffprobe on a damaged file, which takes up to 20 seconds to give up
+                let parameters = await Task.detached(priority: .userInitiated) { tool.parameters(for: urls) }.value
+                showForm(tool, urls, parameters, point)
+            }
+        }
+    }
+
+    private func showForm(_ tool: Tool, _ urls: [URL], _ parameters: [ToolParameter], _ point: NSPoint) {
+        guard !parameters.isEmpty else { return jobs.runTool(tool, urls: urls, params: [:], near: point) }
+        // Header + buttons, plus one grouped-form row per parameter.
+        let height = 170 + 56 * CGFloat(parameters.count)
+        windows.present(tool.name, size: NSSize(width: 440, height: height)) { [jobs] close in
+            ToolForm(
+                tool: tool, urls: urls, parameters: parameters,
+                onRun: { params in
                     close()
                     jobs.runTool(tool, urls: urls, params: params, near: point)
                 }, onCancel: close)
-            }
         }
     }
 
@@ -217,7 +231,9 @@ final class FileConverterController: NSObject {
             do { try FileActions.openTerminal(at: urls[0]) } catch { alert("Couldn't open Terminal", error.localizedDescription) }
         case .move: showMoveMenu(urls, point)
         case .iTerm, .vsCode:
-            do { try FileActions.open(urls, for: action) } catch { alert("Couldn't open \(action == .iTerm ? "iTerm2" : "VS Code")", error.localizedDescription) }
+            do { try FileActions.open(urls, for: action) } catch {
+                alert("Couldn't open \(action == .iTerm ? "iTerm2" : "VS Code")", error.localizedDescription)
+            }
         }
     }
 

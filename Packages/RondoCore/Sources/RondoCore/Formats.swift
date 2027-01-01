@@ -95,7 +95,8 @@ public enum OutputNamer {
             return dir.appendingPathComponent(ext.map { "\(name).\($0)" } ?? name)
         }
         var n = 1
-        while fm.fileExists(atPath: candidate(n).path) { n += 1 }
+        // not fileExists: it misses dangling symlinks, which writing would then follow
+        while (try? fm.attributesOfItem(atPath: candidate(n).path)) != nil { n += 1 }
         return candidate(n)
     }
 

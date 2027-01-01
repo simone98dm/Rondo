@@ -24,8 +24,10 @@ nonisolated struct MoleAnalysis: Decodable, Equatable, Sendable {
             case scanStatus = "scan_status", isDir = "is_dir"
         }
 
-        init(name: String, path: String, size: Int64, scanStatus: ScanStatus = .complete,
-             insight: Bool = false, cleanable: Bool = false) {
+        init(
+            name: String, path: String, size: Int64, scanStatus: ScanStatus = .complete,
+            insight: Bool = false, cleanable: Bool = false
+        ) {
             self.name = name
             self.path = path
             self.size = size
@@ -124,6 +126,16 @@ nonisolated struct MoleReport: Equatable, Sendable {
     }
 }
 
+nonisolated extension Sequence where Element == Int64 {
+    /// The sizes come from Mole's output: a plain sum would crash on overflow.
+    var clampedSum: Int64 {
+        reduce(0) { total, size in
+            let (sum, overflow) = total.addingReportingOverflow(size)
+            return overflow ? (size > 0 ? .max : .min) : sum
+        }
+    }
+}
+
 /// `~/.config/mole/clean-list.txt`, written by `mo clean --dry-run`: every candidate path grouped by category.
 nonisolated struct MoleCleanList: Equatable, Sendable {
     struct Candidate: Equatable, Hashable, Sendable {
@@ -135,7 +147,7 @@ nonisolated struct MoleCleanList: Equatable, Sendable {
         let title: String
         var candidates: [Candidate]
         var id: String { title }
-        var bytes: Int64 { candidates.reduce(0) { $0 + $1.bytes } }
+        var bytes: Int64 { candidates.map(\.bytes).clampedSum }
     }
 
     var groups: [Group] = []
@@ -164,11 +176,14 @@ nonisolated struct MoleCleanList: Equatable, Sendable {
 nonisolated enum MoleSize {
     private static let units: [(String, Double)] = [("TB", 1e12), ("GB", 1e9), ("MB", 1e6), ("KB", 1e3), ("B", 1)]
 
+    private static let maxBytes = 1e15
+
     static func bytes(_ text: String) -> Int64? {
         let value = text.trimmingCharacters(in: .whitespaces).uppercased()
         for (suffix, scale) in units where value.hasSuffix(suffix) {
             guard let number = Double(value.dropLast(suffix.count)) else { return nil }
-            return Int64((number * scale).rounded())
+            let bytes = (number * scale).rounded()
+            return (0..<maxBytes).contains(bytes) ? Int64(bytes) : nil  // Int64 of a larger number would crash
         }
         return nil
     }

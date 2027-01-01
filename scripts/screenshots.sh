@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/screenshot"
 TMP="$(mktemp -d)"
-"$ROOT/scripts/build.sh" Release >/dev/null
+"$ROOT/scripts/build.sh" Debug >/dev/null  # --render-screenshots only exists in Debug
 BIN="$ROOT/dist/Rondo.app/Contents/MacOS/Rondo"
 swiftc -O "$ROOT/scripts/tools/winid.swift" -o "$TMP/winid"
 mkdir -p "$OUT"

@@ -68,12 +68,16 @@ public enum Tools {
         Tool(
             "metadata", "Edit Metadata", symbol: "info.circle", [.image, .video, .audio, .pdf],
             parameters: { urls in
-                let current = urls.first.flatMap { try? Metadata.read($0) } ?? [:]
+                // several files: start empty, or the first file's values would overwrite the others
+                let current = urls.count > 1 ? [:] : urls.first.flatMap { try? Metadata.read($0) } ?? [:]
                 return Metadata.fields(for: urls.first.flatMap(Formats.category)).map {
-                    ToolParameter($0.0, $0.1, .text(placeholder: $0.1), default: current[$0.0] ?? "")
+                    ToolParameter($0.0, $0.1, .text(placeholder: urls.count > 1 ? "Keep current" : $0.1), default: current[$0.0] ?? "")
                 }
             }
-        ) { urls, p in try eachFile(urls) { try Metadata.write($0, values: p) } },
+        ) { urls, p in
+            let values = urls.count > 1 ? p.filter { !$0.value.isEmpty } : p
+            return try eachFile(urls) { try Metadata.write($0, values: values) }
+        },
         Tool("strip", "Remove Metadata", symbol: "xmark.bin", [.image, .video, .audio, .pdf]) { urls, _ in
             try eachFile(urls) { try Metadata.strip($0) }
         },
@@ -214,15 +218,18 @@ public enum Tools {
         if urls.count == 1 {
             let output = OutputNamer.unique(in: urls[0].deletingLastPathComponent(), base: urls[0].lastPathComponent, ext: "zip")
             try Archive.create(from: urls[0], to: output, ext: "zip")
+            try Archive.copyQuarantine(fromFirstOf: urls, to: output)
             return output
         }
         let dir = urls[0].deletingLastPathComponent()
         let output = OutputNamer.unique(in: dir, base: "Archive", ext: "zip")
         try TempDir.with { staging in
             for url in urls { try FileManager.default.copyItem(at: url, to: staging.appendingPathComponent(url.lastPathComponent)) }
-            let names = urls.map(\.lastPathComponent)
-            try Shell.run("/usr/bin/zip", ["-rXq", output.path] + names, cwd: staging)
+            // "." and not the names: a file called "-T…" would be read as an option of zip, which can run commands.
+            // -y keeps links as links instead of packing the file they point to
+            try Shell.run("/usr/bin/zip", ["-ryXq", output.path, "."], cwd: staging)
         }
+        try Archive.copyQuarantine(fromFirstOf: urls, to: output)
         return output
     }
 

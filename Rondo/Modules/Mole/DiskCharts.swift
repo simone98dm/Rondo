@@ -15,15 +15,17 @@ enum ChartPalette {
     static func color(at index: Int) -> Color { index < slots.count ? slots[index] : other }
 
     private static func dynamic(light: String, dark: String) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            hex(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
-        })
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                hex(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+            })
     }
 
     private static func hex(_ value: String) -> NSColor {
         let rgb = Int(value, radix: 16) ?? 0
-        return NSColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
-                       blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        return NSColor(
+            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }
 
@@ -74,7 +76,7 @@ struct SizeDonut: View {
     var showsPercent = true
     @State private var highlighted: String?
 
-    private var total: Int64 { slices.reduce(0) { $0 + $1.bytes } }
+    private var total: Int64 { slices.map(\.bytes).clampedSum }
 
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
@@ -158,7 +160,7 @@ struct SizeDonut: View {
         let radius = min(size.width, size.height) / 2
         let distance = (dx * dx + dy * dy).squareRoot()
         guard distance <= radius, distance >= radius * 0.5 else { return nil }
-        var angle = atan2(dx, -dy) // 0 at 12 o'clock, clockwise (y grows downwards)
+        var angle = atan2(dx, -dy)  // 0 at 12 o'clock, clockwise (y grows downwards)
         if angle < 0 { angle += 2 * .pi }
         return SizeSlice.slice(at: angle / (2 * .pi), in: slices)?.id
     }

@@ -1,23 +1,22 @@
-import RondoCore
 import PDFKit
+import RondoCore
 import SwiftUI
 
 /// Reorganize pages: reorder by dragging, rotate, delete. Emits the "2:90, 1" order string the tool takes.
 struct PDFPagesView: View {
-    struct Page: Identifiable, Equatable { let id: Int; var rotation = 0; let thumbnail: NSImage }
+    struct Page: Identifiable, Equatable { let id: Int; var rotation = 0 }
 
     let url: URL
     let onSave: (String) -> Void
     let onCancel: () -> Void
+    private let document: PDFDocument?
     @State private var pages: [Page]
     @State private var selection: Set<Int> = []
 
     init(url: URL, onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
         self.url = url; self.onSave = onSave; self.onCancel = onCancel
-        let doc = PDFDocument(url: url)
-        _pages = State(initialValue: (0..<(doc?.pageCount ?? 0)).compactMap { i in
-            doc?.page(at: i).map { Page(id: i, thumbnail: $0.thumbnail(of: NSSize(width: 120, height: 160), for: .cropBox)) }
-        })
+        document = PDFDocument(url: url)
+        _pages = State(initialValue: (0..<(document?.pageCount ?? 0)).map { Page(id: $0) })
     }
 
     var body: some View {
@@ -26,7 +25,7 @@ struct PDFPagesView: View {
             List(selection: $selection) {
                 ForEach(pages) { page in
                     HStack(spacing: 14) {
-                        Image(nsImage: page.thumbnail).resizable().aspectRatio(contentMode: .fit).frame(width: 60, height: 80)
+                        PDFThumbnail(document: document, index: page.id).frame(width: 60, height: 80)
                             .rotationEffect(.degrees(Double(page.rotation)))
                             .overlay(RoundedRectangle(cornerRadius: 2).stroke(.separator))
                         Text("Page \(page.id + 1)").font(.body.monospacedDigit())
@@ -39,10 +38,18 @@ struct PDFPagesView: View {
             }
             .frame(minHeight: 360)
             HStack {
-                Button { rotate(selection) } label: { Image(systemName: "rotate.right") }
-                    .help("Rotate selected pages").accessibilityLabel("Rotate").disabled(selection.isEmpty)
-                Button(role: .destructive) { pages.removeAll { selection.contains($0.id) }; selection = [] } label: { Image(systemName: "trash") }
-                    .help("Delete selected pages").accessibilityLabel("Delete").disabled(selection.isEmpty || selection.count == pages.count)
+                Button {
+                    rotate(selection)
+                } label: {
+                    Image(systemName: "rotate.right")
+                }
+                .help("Rotate selected pages").accessibilityLabel("Rotate").disabled(selection.isEmpty)
+                Button(role: .destructive) {
+                    pages.removeAll { selection.contains($0.id) }; selection = []
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .help("Delete selected pages").accessibilityLabel("Delete").disabled(selection.isEmpty || selection.count == pages.count)
                 Button("Reverse") { pages.reverse() }
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)
@@ -59,5 +66,21 @@ struct PDFPagesView: View {
 
     private func rotate(_ ids: Set<Int>) {
         for i in pages.indices where ids.contains(pages[i].id) { pages[i].rotation = (pages[i].rotation + 90) % 360 }
+    }
+}
+
+/// Draws its page when the row appears: a long PDF would block the window if all pages were drawn at once.
+private struct PDFThumbnail: View {
+    let document: PDFDocument?
+    let index: Int
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fit) } else { Color.white }
+        }
+        .onAppear {
+            if image == nil { image = document?.page(at: index)?.thumbnail(of: NSSize(width: 120, height: 160), for: .cropBox) }
+        }
     }
 }

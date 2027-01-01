@@ -39,7 +39,6 @@ struct MoleSetupView: View {
         .padding(24)
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { mole.hasOnboarded = true }
     }
 
     private func step(_ n: String, _ title: String, _ detail: String) -> some View {

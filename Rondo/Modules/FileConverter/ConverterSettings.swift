@@ -17,7 +17,8 @@ final class ConverterSettings {
     var useCustomFolder: Bool { didSet { defaults.set(useCustomFolder, forKey: Self.key("useCustomFolder")) } }
     var customFolder: String { didSet { defaults.set(customFolder, forKey: Self.key("customFolder")) } }
     var revealOutput: Bool { didSet { defaults.set(revealOutput, forKey: Self.key("revealOutput")) } }
-    var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Self.key("hasOnboarded")) } }
+    /// Set by versions before the welcome wizard; marks someone who doesn't need it.
+    let hasOnboarded: Bool
     private(set) var recents: [String]
     /// Most recent Move destinations, newest first.
     @ObservationIgnored private(set) var moveFolders: [String]
