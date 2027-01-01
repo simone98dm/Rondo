@@ -15,7 +15,7 @@ public enum Spreadsheet {
         case "tsv": return [Sheet(name: name, rows: parseDelimited(try RichText.readPlainText(url), separator: "\t"))]
         case "xlsx": return try OOXML.readXLSX(url)
         case "ods": return try readODS(url)
-        default: // xls, numbers: let Numbers translate
+        default:  // xls, numbers: let Numbers translate
             return try TempDir.with { dir in
                 let xlsx = dir.appendingPathComponent("out.xlsx")
                 try AppleApps.export(url, to: xlsx, app: .numbers, format: "Microsoft Excel")
@@ -46,9 +46,14 @@ public enum Spreadsheet {
         while let ch = next() {
             if quoted {
                 if ch == "\"" {
-                    if let following = next() { if following == "\"" { field.append("\"") } else { quoted = false; pending = following } }
-                    else { quoted = false }
-                } else { field.append(ch) }
+                    if let following = next() {
+                        if following == "\"" { field.append("\"") } else { quoted = false; pending = following }
+                    } else {
+                        quoted = false
+                    }
+                } else {
+                    field.append(ch)
+                }
             } else if ch == "\"" && field.isEmpty {
                 quoted = true
             } else if ch == separator {
@@ -63,10 +68,18 @@ public enum Spreadsheet {
         return rows
     }
 
+    /// Spreadsheet apps run cells that start like this, even when the original cell was plain text. Numbers stay as they are.
+    static func isFormula(_ cell: String) -> Bool {
+        guard let first = cell.unicodeScalars.first else { return false }
+        if "=@\t\r".unicodeScalars.contains(first) { return true }
+        return "+-".unicodeScalars.contains(first) && cell.contains { !($0.isWhitespace || $0.isCurrencySymbol || "0123456789.,()-+/%eE".contains($0)) }
+    }
+
     public static func formatDelimited(_ rows: [[String]], separator: Character) -> String {
         rows.map { row in
-            row.map { field in
-                field.contains(separator) || field.contains("\"") || field.contains("\n")
+            row.map { cell in
+                let field = isFormula(cell) ? "'" + cell : cell
+                return field.contains(separator) || field.contains("\"") || field.unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
                     ? "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : field
             }.joined(separator: String(separator))
         }.joined(separator: "\n") + "\n"
@@ -77,38 +90,42 @@ public enum Spreadsheet {
     static func writeODS(_ sheets: [Sheet], to url: URL) throws {
         let tables = sheets.map { sheet in
             let rows = sheet.rows.map { row in
-                "<table:table-row>" + row.map { value in
-                    if let n = Double(value), !value.isEmpty {
-                        return "<table:table-cell office:value-type=\"float\" office:value=\"\(n)\"><text:p>\(value.xmlEscaped)</text:p></table:table-cell>"
-                    }
-                    return "<table:table-cell office:value-type=\"string\"><text:p>\(value.xmlEscaped)</text:p></table:table-cell>"
-                }.joined() + "</table:table-row>"
+                "<table:table-row>"
+                    + row.map { value in
+                        if let n = Double(value), !value.isEmpty {
+                            return "<table:table-cell office:value-type=\"float\" office:value=\"\(n)\"><text:p>\(value.xmlEscaped)</text:p></table:table-cell>"
+                        }
+                        return "<table:table-cell office:value-type=\"string\"><text:p>\(value.xmlEscaped)</text:p></table:table-cell>"
+                    }.joined() + "</table:table-row>"
             }
             return "<table:table table:name=\"\(sheet.name.xmlEscaped)\">\(rows.joined())</table:table>"
         }
         let content = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" \
-        xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
-        <office:body><office:spreadsheet>\(tables.joined())</office:spreadsheet></office:body></office:document-content>
-        """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" \
+            xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+            <office:body><office:spreadsheet>\(tables.joined())</office:spreadsheet></office:body></office:document-content>
+            """
         let manifest = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
-        <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>
-        <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
-        </manifest:manifest>
-        """
-        try Zip.write([("mimetype", "application/vnd.oasis.opendocument.spreadsheet".data),
-                       ("content.xml", content.data), ("META-INF/manifest.xml", manifest.data)],
-                      to: url, storedFirst: ["mimetype"])
+            <?xml version="1.0" encoding="UTF-8"?>
+            <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+            <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>
+            <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+            </manifest:manifest>
+            """
+        try Zip.write(
+            [
+                ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".data),
+                ("content.xml", content.data), ("META-INF/manifest.xml", manifest.data),
+            ],
+            to: url, storedFirst: ["mimetype"])
     }
 
     static func readODS(_ url: URL) throws -> [Sheet] {
         try TempDir.with { dir in
             try Zip.extract(url, to: dir)
             let parser = ODSParser()
-            let xml = XMLParser(data: try Data(contentsOf: dir.appendingPathComponent("content.xml")))
+            let xml = XMLParser(data: try Zip.data(at: dir.appendingPathComponent("content.xml"), in: dir))
             xml.delegate = parser
             xml.parse()
             return parser.sheets
@@ -121,15 +138,18 @@ public enum Spreadsheet {
         private var rowRepeat = 1, cellRepeat = 1
         // ponytail: cap repeats; ODS pads sheets with "1048576 empty rows" style runs.
         private let maxRepeat = 1000
+        private func repeats(_ value: String?) -> Int { min(max(value.flatMap { Int($0) } ?? 1, 1), maxRepeat) }
 
-        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
-                    attributes a: [String: String]) {
+        func parser(
+            _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+            attributes a: [String: String]
+        ) {
             switch name {
             case "table:table": sheets.append(Sheet(name: a["table:name"] ?? "Sheet\(sheets.count + 1)", rows: []))
-            case "table:table-row": row = []; rowRepeat = min(Int(a["table:number-rows-repeated"] ?? "") ?? 1, maxRepeat)
+            case "table:table-row": row = []; rowRepeat = repeats(a["table:number-rows-repeated"])
             case "table:table-cell", "table:covered-table-cell":
                 cell = ""; inCell = true; paragraphs = 0
-                cellRepeat = min(Int(a["table:number-columns-repeated"] ?? "") ?? 1, maxRepeat)
+                cellRepeat = repeats(a["table:number-columns-repeated"])
             case "text:p": if paragraphs > 0 { cell += "\n" }; paragraphs += 1
             default: break
             }
@@ -157,8 +177,8 @@ public enum Spreadsheet {
 
     static func html(_ sheets: [Sheet]) -> String {
         let tables = sheets.map { sheet in
-            "<h2>\(sheet.name.xmlEscaped)</h2><table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">" +
-                sheet.rows.map { "<tr>" + $0.map { "<td>\($0.xmlEscaped)</td>" }.joined() + "</tr>" }.joined() + "</table>"
+            "<h2>\(sheet.name.xmlEscaped)</h2><table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">"
+                + sheet.rows.map { "<tr>" + $0.map { "<td>\($0.xmlEscaped)</td>" }.joined() + "</tr>" }.joined() + "</table>"
         }
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/></head><body>\(tables.joined())</body></html>"
     }

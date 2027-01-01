@@ -1,10 +1,18 @@
 import CoreGraphics
 import Foundation
+import os
+
 @testable import Rondo
 
-/// Isolated defaults per test.
+private let suiteCount = OSAllocatedUnfairLock(initialState: 0)
+
+/// Isolated defaults per test. Each suite leaves a file in ~/Library/Preferences, so the names repeat on every run.
 func makeDefaults() -> UserDefaults {
-    let name = "rondo.tests.\(UUID().uuidString)"
+    let number = suiteCount.withLock { count in
+        count += 1
+        return count
+    }
+    let name = "rondo.tests.\(number)"
     let defaults = UserDefaults(suiteName: name)!
     defaults.removePersistentDomain(forName: name)
     return defaults

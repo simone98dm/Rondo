@@ -35,9 +35,9 @@
 
 ## Features at a glance
 
-| System | Disk | Windows |
+| Now | Windows | Files |
 | :---: | :---: | :---: |
-| ![System tab](screenshot/popover-system.png) | ![Disk tab](screenshot/popover-disk.png) | ![Windows tab](screenshot/popover-windows.png) |
+| ![Now tab](screenshot/popover-now.png) | ![Windows tab](screenshot/popover-windows.png) | ![Files tab](screenshot/popover-files.png) |
 
 | Window Ring | Tiling suggestions | File Converter wheel |
 | :---: | :---: | :---: |
@@ -45,8 +45,10 @@
 
 Click the menu bar icon for the popover:
 
-- **Tabs:** System · Disk · Windows · Switcher · Convert. Switch with **⌘1…⌘5** or **← →**. Each tab keeps its state while you look at another.
-- **Quick toggles** along the bottom: **Stay Awake**, **Keyboard Clean**, **Converter**.
+- **Now:** usage rings, network, the heaviest apps, Stay awake and the keyboard lock.
+- **Windows:** click a zone to move the window that was in front, or record its shortcut.
+- **Files:** drop or choose files, see the wheel keys, reopen recent results.
+- Switch tabs with **⌘1…⌘3** or **← →**. Each tab keeps its state while you look at another.
 - **⚙︎** (or **⌘,**) opens the Settings window.
 
 Right-click the icon for a menu with the converter actions, System Monitor, Disk Clean, Settings, About and Quit. The About window shows the version (click to copy it), what Rondo does and links to the project and issue tracker.
@@ -64,7 +66,7 @@ Right-click the icon for a menu with the converter actions, System Monitor, Disk
 - A small cup appears next to the icon while **Stay Awake** is on, and a keyboard while **Keyboard Cleaning** is on.
 - VoiceOver reads all values, e.g. "Rondo: CPU 12 percent, memory 8.1 gigabytes".
 
-Settings → **Menu Bar** has a live preview on light and dark menu bars.
+Settings → **Now** has a live preview on light and dark menu bars.
 
 ---
 
@@ -72,13 +74,13 @@ Settings → **Menu Bar** has a live preview on light and dark menu bars.
 
 | Popover | System Monitor window |
 | :---: | :---: |
-| ![System tab](screenshot/popover-system.png) | ![System Monitor](screenshot/system-monitor.png) |
+| ![Now tab](screenshot/popover-now.png) | ![System Monitor](screenshot/system-monitor.png) |
 
-**Popover (System tab)**
+**Popover (Now tab)**
 - **CPU · Memory · Disk** rings. The level shows as both colour and text ("High", "Critical").
-- Click the CPU or Memory ring for the full monitor, or the Disk ring for the Disk tab.
-- Network download/upload with a one-minute chart (upload is dashed), plus your local IP.
-- **Top memory** apps, with each app's helper processes grouped under it, and a quit button.
+- Click the CPU or Memory ring for the full monitor, or the Disk ring for Disk Clean.
+- Network download and upload rates, plus your local IP (select it to copy).
+- **Top apps** by memory or CPU, with each app's helper processes grouped under it, and a quit button.
 
 **System Monitor window** (from the rings, *All Processes*, or the right-click menu)
 - History cards for CPU, GPU, memory (with wired and compressed), network and disk.
@@ -94,16 +96,16 @@ Settings → **Menu Bar** has a live preview on light and dark menu bars.
 
 ## Disk and Disk Clean
 
-| Disk tab | Disk Clean: Overview | Disk Clean: Clean preview |
-| :---: | :---: | :---: |
-| ![Disk tab](screenshot/popover-disk.png) | ![Disk Clean overview with treemap](screenshot/disk-clean.png) | ![Clean preview by category](screenshot/disk-clean-clean.png) |
+| Disk Clean: Overview | Disk Clean: Clean preview |
+| :---: | :---: |
+| ![Disk Clean overview with treemap](screenshot/disk-clean.png) | ![Clean preview by category](screenshot/disk-clean-clean.png) |
 
 Disk analysis and cleanup are powered by [Mole](https://github.com/tw93/mole), a free open-source CLI. Rondo ships no cleaning logic of its own: it runs `mo`, reads its previews and charts the results.
 
-- **Setup:** install Mole with `brew install mole`. On first launch without it, Rondo opens Disk Clean with the install command to copy. The Disk features stay off until `mo` is found (Settings → Disk Clean → **Check Again**).
-- The **Disk tab** shows free space and a donut of what fills your home folder (`mo analyze --json ~`). Hover a slice or a legend row to read it. Click a row to show it in Finder.
+- **Setup:** install Mole with `brew install mole`. Until then, Disk Clean shows the install command to copy. The Disk features stay off until `mo` is found (Settings → Setup → **Check Again**).
+- Open it from the **Disk** ring in the popover or from the right-click menu.
 - **Disk Clean** has three modes:
-  - **Overview:** free space, a home-folder donut, Mole's heavy locations (cleanable caches marked), and a folder explorer. Switch the explorer between **UI**, a treemap that fills the window where each tile's area is its size (hover for name, size and share; click a folder to open it), and **List**, an expandable tree. Every folder is analyzed by Mole the first time you open it.
+  - **Overview:** free space, a home-folder donut (`mo analyze --json ~`), Mole's heavy locations (cleanable caches marked), and a folder explorer. Switch the explorer between **UI**, a treemap that fills the window where each tile's area is its size (hover for name, size and share; click a folder to open it), and **List**, an expandable tree. Every folder is analyzed by Mole the first time you open it.
   - **Clean:** `mo clean --dry-run` shows the space to free as a donut by category, plus every path. **Clean…** runs `mo clean`.
   - **Optimize:** `mo optimize --dry-run` lists the maintenance tasks. **Optimize…** runs `mo optimize`.
 - Clean and Optimize always preview first. Nothing runs until you confirm.
@@ -117,7 +119,7 @@ Disk analysis and cleanup are powered by [Mole](https://github.com/tw93/mole), a
 
 ### Zone shortcuts
 
-Record a shortcut for any of 14 zones: halves (left, right, top, bottom), thirds, two-thirds, fullscreen and the four quarters.
+There are 14 zones: halves (left, right, top, bottom), thirds, two-thirds, fullscreen and the four quarters. Click one in the popover's Windows tab to move the window that was in front, or record a shortcut for it there or in Settings → Windows.
 
 - The recorder asks for ⌘, ⌃ or ⌥, so a shortcut never blocks typing. It warns when a combination is already taken and lets you replace it.
 - Windows land on the screen that holds most of the window, which matters with several monitors.
@@ -128,11 +130,11 @@ Record a shortcut for any of 14 zones: halves (left, right, top, bottom), thirds
 
 - **Hold ⌃⌥** (no other key) to open the ring at the cursor:
   - Move the mouse toward a zone: 8 directions for halves and quarters.
-  - Push further out for thirds, fullscreen (up) or the center third (down).
+  - Push further, into the outer band, for thirds, fullscreen (up) or the center third (down).
   - A translucent **preview** shows exactly where the window will land, on the screen under the cursor, so you can fling windows to another display.
   - **Release ⌃⌥** to snap. Release in the middle, or press **Esc**, to cancel.
 - The ring has **no keyboard shortcuts of its own**: ⌃⌥ with any other key passes straight through to the app in front. To move windows from the keyboard, record your own zone shortcuts (above).
-- **The trigger can be remapped**: Settings → Window Ring → Trigger, then hold the new modifiers and release. You can also turn the ring off, change its size, and toggle the preview and trackpad haptics.
+- **The trigger can be remapped**: Settings → Windows → Keys to hold, then hold the new modifiers and release. You can also turn the ring off, change its size, and toggle the preview and trackpad haptics.
 - The ring ignores the trigger while a mouse button is held, so it never fights the File Converter's drag wheels.
 
 ### Tiling suggestions
@@ -143,17 +145,15 @@ After a window snaps to a side, by shortcut or ring, Rondo lists your other wind
 
 - Click one, or use **↑↓** and **↩**.
 - **Esc** or a click elsewhere dismisses it, and so does waiting (the delay is configurable).
-- Turn it off in Settings → Window Manager.
+- Turn it off in Settings → Windows.
 
 ---
 
 ## Window switcher
 
-![Switcher tab](screenshot/popover-switcher.png)
-
 A keyboard window switcher that also switches between windows of the same app.
 
-1. Set an activation shortcut (e.g. **⌥Space**) and enable the switcher.
+1. In Settings → Windows, set an activation shortcut (e.g. **⌥Space**) and enable the switcher.
 2. Press the shortcut. Every window shows as a card, with live thumbnails if Screen Recording is granted (app icons otherwise).
 3. Keep holding the modifier and press **Tab** / **⇧Tab** or **←** / **→** to move. The selected card has a checkmark.
 4. Press **Q** (e.g. **⌥Q** while holding ⌥) to quit the selected app. Its windows leave the list and the switcher stays open.
@@ -163,7 +163,7 @@ A keyboard window switcher that also switches between windows of the same app.
 
 ## File Converter
 
-**On by default** (switch it off in the popover or in Settings → File Converter). Start dragging a file and tap a modifier key; a wheel opens under the cursor:
+**On by default** (switch it off in Settings → Files). Start dragging a file and tap a modifier key; a wheel opens under the cursor:
 
 | Tap mid-drag | Wheel | What's on it |
 | :---: | --- | --- |
@@ -181,11 +181,12 @@ A keyboard window switcher that also switches between windows of the same app.
 
 - Drop on a segment. The result appears next to the original (`Sunset.webp`, then `Sunset 2.webp`), or in a folder you choose.
 - Drop on the center, or press **Esc**, to cancel.
+- The center shows the file and the current choice; the bar under the wheel shows the key for each wheel. Near a screen edge the wheel moves inward so every segment stays reachable.
 - Inside a wheel, **arrow keys** move and **↩** picks. **↩** with nothing highlighted, or the **More…** segment, opens the full list.
 - Several files at once: the wheel only offers targets they all share.
 - A small card near the cursor shows progress and the result (click it to reveal the file), or a clear error such as "ffmpeg is required… brew install ffmpeg".
 - **Without dragging**:
-  - Use the **Convert** tab's drop zone, or *Convert Files… / File Tools… / File Actions…* in the right-click menu.
+  - Use the popover's **Files** tab, or *Convert Files… / File Tools… / File Actions…* in the right-click menu.
   - These show the same options as a list, which is also the accessible path for VoiceOver users.
   - The right-click menu also has *Recent Conversions*.
 - Editors open for tools that need them: the photo editor (crop, adjust, annotate, redact), the PDF page organizer, and parameter forms.
@@ -194,7 +195,7 @@ A keyboard window switcher that also switches between windows of the same app.
 | :---: | :---: | :---: | :---: |
 | ![Photo editor](screenshot/converter-photo-editor.png) | ![PDF pages](screenshot/converter-pdf-pages.png) | ![Compress](screenshot/converter-tool-form.png) | ![HUD](screenshot/converter-hud.png) |
 
-The wheels need **no permissions**. Video and audio need **ffmpeg** and WebP output needs **cwebp** (`brew install ffmpeg webp`); Settings shows whether they're installed and offers to copy the command. Pages, Keynote and Numbers formats use those apps when they're installed. Remap the wheel keys in Settings → File Converter.
+The wheels need **no permissions**. Video and audio need **ffmpeg** and WebP output needs **cwebp** (`brew install ffmpeg webp`); Settings → Setup shows whether they're installed and offers to copy the command. Pages, Keynote and Numbers formats use those apps when they're installed. Remap the wheel keys in Settings → Files.
 
 ---
 
@@ -205,11 +206,11 @@ The wheels need **no permissions**. Video and audio need **ffmpeg** and WebP out
 - **Stay Awake** keeps the Mac awake: Mac and display, or Mac only.
   - It can run until turned off, or for 15 min, 1 h or 2 h.
   - It always turns off when Rondo quits, so a forgotten setting never drains the battery.
-- **Keyboard Cleaning** ignores every key, including media keys, while you wipe the keyboard.
+- **Keyboard Cleaning** (*Lock keyboard to clean it*) ignores every key, including media keys, while you wipe the keyboard.
   - Click **Done** to finish.
   - For safety it turns itself off after 1 minute by default (30 s to 5 min), with a countdown on screen.
 
-Both are quick toggles in the popover and live in Settings → Power & Keyboard.
+Both are in the popover's Now tab; their options are in Settings → Now.
 
 ---
 
@@ -221,15 +222,11 @@ A regular window (⌘,) with a searchable sidebar:
 
 | Pane | What's there |
 | --- | --- |
-| **General** | Launch at login, how often stats update, live permission status (no relaunch needed), reset everything |
-| **Menu Bar** | Which stats, their order (drag), style, high-usage highlight, live preview |
-| **Window Manager** | Zone shortcuts, tiling suggestions on/off and how long they stay |
-| **Window Ring** | Trigger (default ⌃⌥, remappable), ring on/off, size, preview, haptics, direction map |
-| **Window Switcher** | Enable, shortcut, permissions |
-| **File Converter** | On/off, wheel keys, where results go, reveal in Finder, ffmpeg/cwebp status, recents |
-| **Disk Clean** | Mole status and install command, safety notes, Full Disk Access status |
-| **Power & Keyboard** | Stay Awake mode and duration, Keyboard Cleaning auto-exit |
-| **About & Help** | Version, links, keyboard cheat-sheet |
+| **General** | Launch at login, updates, version and links, reset everything |
+| **Now** | Menu bar stats, their order (drag), style, high-usage highlight, live preview, how often stats update; Stay Awake mode; Keyboard Cleaning auto-exit |
+| **Windows** | Zone shortcuts; Window Ring on/off, keys (default ⌃⌥), size, preview, haptics; window switcher; tiling suggestions |
+| **Files** | Wheels on/off and their keys, where results go, reveal in Finder, recents |
+| **Setup** | Permissions and helper apps (Mole, ffmpeg, cwebp), with live status and install commands. The sidebar shows how many are missing, optional ones included |
 
 ---
 
@@ -242,7 +239,7 @@ A regular window (⌘,) with a searchable sidebar:
 | **Full Disk Access** *(optional)* | Mole reading protected folders such as the Trash | Mole skips those folders |
 | **Automation** *(asked on first use)* | Converting Pages, Keynote and Numbers files | Those formats are unavailable |
 
-Grant them in System Settings → Privacy & Security. Rondo notices the change by itself; there's no need to relaunch.
+Grant them in System Settings → Privacy & Security. The welcome wizard and Settings → Setup ask for them with **Allow…**. Rondo notices the change by itself; for some permissions macOS asks to quit and reopen it.
 
 ---
 
@@ -267,9 +264,9 @@ open dist/Rondo.app
 Or open `Rondo.xcodeproj` in Xcode and press **⌘R**. The File Converter engine is a local Swift package (`Packages/RondoCore`) that Xcode resolves automatically. No Apple developer account is needed: builds are signed ad hoc. To sign with your own team, see [Code signing](CONTRIBUTING.md#code-signing).
 
 First launch:
-1. Look for the ring icon in the menu bar.
-2. Grant **Accessibility** when you want the window features (General in Settings shows what's missing).
-3. The app is not notarized: right-click → **Open** the first time if Gatekeeper complains.
+1. A welcome wizard shows what Rondo does and asks for the permissions you want to give. Open it again from Settings → General → **Show Welcome…**.
+2. Look for the ring icon in the menu bar. Settings → Setup shows what's still missing.
+3. The app is not notarized. If macOS blocks a downloaded copy, open System Settings → Privacy & Security and click **Open Anyway**.
 
 ---
 
@@ -308,6 +305,7 @@ Launch flags used by tests and tools:
 | `--open-system-monitor` | System Monitor window |
 | `--open-disk-clean[=clean\|optimize]` | Disk Clean window, on Overview or the given mode |
 | `--open-about` | About window |
+| `--open-welcome` | Welcome wizard |
 
 ---
 
@@ -320,7 +318,7 @@ Rondo/
   Modules/
     SystemMonitor/   sampler, sensors, process groups, popover + window views
     StatusBar/       menu bar formatter and renderer
-    Mole/            Mole CLI runner and parsers, Disk tab, Disk Clean window
+    Mole/            Mole CLI runner and parsers, Disk Clean window
     WindowManager/   zones, shortcuts, tiling suggestions, free-space math
     WindowRing/      ring logic, key handling, ring and preview
     TabSwitch/       window switcher

@@ -24,7 +24,7 @@ final class AccessibilityUITests: XCTestCase {
         app.launch()
         let window = app.windows["Rondo"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        for tab in ["System", "Disk", "Windows", "Switcher", "Convert"] {
+        for tab in ["Now", "Windows", "Files"] {
             window.buttons[tab].click()
             XCTAssertEqual(unlabeled(in: window), [], "unlabelled controls on \(tab)")
         }
@@ -36,8 +36,7 @@ final class AccessibilityUITests: XCTestCase {
         app.launch()
         let window = app.windows["settings"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        for pane in ["General", "Menu Bar", "Window Manager", "Window Ring", "Window Switcher", "File Converter",
-                     "Disk Clean", "Power & Keyboard", "About & Help"] {
+        for pane in ["General", "Now", "Windows", "Files", "Setup"] {
             window.outlines.staticTexts[pane].click()
             XCTAssertEqual(unlabeled(in: window), [], "unlabelled controls in \(pane)")
         }

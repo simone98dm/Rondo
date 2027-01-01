@@ -1,5 +1,6 @@
 import CoreGraphics
 import Testing
+
 @testable import Rondo
 
 struct ScreenGeometryTests {
@@ -31,7 +32,7 @@ struct ScreenGeometryTests {
     /// Regression for B2: an AX window on the screen above the primary has a negative AX y.
     /// The old code tested the raw AX point against AppKit frames and picked the primary.
     @Test func windowOnScreenAbovePrimaryIsDetected() {
-        let ax = CGRect(x: 200, y: -700, width: 600, height: 400) // top-left coordinates
+        let ax = CGRect(x: 200, y: -700, width: 600, height: 400)  // top-left coordinates
         let appKit = ScreenGeometry.appKitRect(fromAX: ax, primaryHeight: primary.height)
         #expect(ScreenGeometry.bestScreenIndex(for: appKit, screens: [primary, above]) == 1)
     }
@@ -48,5 +49,21 @@ struct ScreenGeometryTests {
     @Test func pointLookupUsesContainingScreen() {
         #expect(ScreenGeometry.screenIndex(containing: CGPoint(x: 2000, y: 500), screens: [primary, rightRaised]) == 1)
         #expect(ScreenGeometry.screenIndex(containing: CGPoint(x: 10, y: 10), screens: [primary, rightRaised]) == 0)
+    }
+}
+
+struct ClampedRectTests {
+    private let screen = CGRect(x: 100, y: 0, width: 1000, height: 800)
+
+    @Test func rectInsideStaysPut() {
+        let rect = CGRect(x: 300, y: 200, width: 400, height: 400)
+        #expect(ScreenGeometry.clamped(rect, to: screen) == rect)
+    }
+
+    @Test func rectPastTheCornersMovesInside() {
+        let low = CGRect(x: -50, y: -80, width: 400, height: 400)
+        let high = CGRect(x: 900, y: 700, width: 400, height: 400)
+        #expect(ScreenGeometry.clamped(low, to: screen).origin == CGPoint(x: 100, y: 0))
+        #expect(ScreenGeometry.clamped(high, to: screen).origin == CGPoint(x: 700, y: 400))
     }
 }

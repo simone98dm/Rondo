@@ -29,6 +29,14 @@ nonisolated enum ScreenGeometry {
             ?? screens.indices.min { distance(screens[$0], point) < distance(screens[$1], point) }
     }
 
+    /// `rect` moved just enough to sit inside `bounds` (its origin wins when it is larger than them).
+    static func clamped(_ rect: CGRect, to bounds: CGRect) -> CGRect {
+        CGRect(
+            x: max(bounds.minX, min(rect.minX, bounds.maxX - rect.width)),
+            y: max(bounds.minY, min(rect.minY, bounds.maxY - rect.height)),
+            width: rect.width, height: rect.height)
+    }
+
     private static func distance(_ rect: CGRect, _ point: CGPoint) -> CGFloat {
         let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
         let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)

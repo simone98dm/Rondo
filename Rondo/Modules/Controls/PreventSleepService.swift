@@ -17,6 +17,19 @@ final class PreventSleepService {
             case .twoHours: "2 hours"
             }
         }
+
+        /// Compact label for the popover's segmented control.
+        var shortTitle: String {
+            switch self {
+            case .untilTurnedOff: "On"
+            case .fifteenMinutes: "15m"
+            case .oneHour: "1h"
+            case .twoHours: "2h"
+            }
+        }
+
+        /// nil: no end.
+        var seconds: TimeInterval? { self == .untilTurnedOff ? nil : TimeInterval(rawValue) }
     }
 
     static let displayKey = "rondo.preventSleep.display"
@@ -53,7 +66,7 @@ final class PreventSleepService {
         if value {
             isEnabled = createAssertion()
             guard isEnabled else { return }
-            scheduleEnd(after: duration == .untilTurnedOff ? nil : TimeInterval(duration.rawValue))
+            scheduleEnd(after: duration.seconds)
         } else {
             releaseAssertion()
             timer?.cancel()
@@ -61,6 +74,14 @@ final class PreventSleepService {
             endsAt = nil
             isEnabled = false
         }
+    }
+
+    /// Stays awake for `newDuration` from now, restarting the countdown if already on. nil turns it off.
+    func stayAwake(for newDuration: Duration?) {
+        guard let newDuration else { setEnabled(false); return }
+        duration = newDuration
+        guard isEnabled else { setEnabled(true); return }
+        scheduleEnd(after: newDuration.seconds)
     }
 
     /// Ends after `seconds` (nil: never). Internal so tests can use short timeouts.
@@ -79,16 +100,17 @@ final class PreventSleepService {
     var hasActiveAssertion: Bool {
         var assertions: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&assertions) == kIOReturnSuccess,
-              let byProcess = assertions?.takeRetainedValue() as? [NSNumber: [[String: Any]]],
-              let mine = byProcess[NSNumber(value: getpid())]
+            let byProcess = assertions?.takeRetainedValue() as? [NSNumber: [[String: Any]]],
+            let mine = byProcess[NSNumber(value: getpid())]
         else { return false }
         return mine.contains { ($0[kIOPMAssertionNameKey] as? String) == Self.assertionName }
     }
 
     private func createAssertion() -> Bool {
         let type = keepsDisplayAwake ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep
-        return IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                           Self.assertionName as CFString, &assertionID) == kIOReturnSuccess
+        return IOPMAssertionCreateWithName(
+            type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            Self.assertionName as CFString, &assertionID) == kIOReturnSuccess
     }
 
     private func releaseAssertion() {

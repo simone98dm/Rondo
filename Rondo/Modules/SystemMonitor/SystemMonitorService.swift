@@ -44,9 +44,15 @@ final class SystemMonitorService {
         interval = Self.intervals.contains(saved) ? saved : 2
     }
 
-    /// Top groups by memory, for the compact popover list.
-    func topGroupsByMemory(_ count: Int) -> [ProcessGroup] {
-        Array(groups.sorted { $0.ramBytes > $1.ramBytes }.prefix(count))
+    enum GroupOrder: String, CaseIterable, Identifiable {
+        case memory = "Memory", cpu = "CPU"
+        var id: Self { self }
+    }
+
+    /// The heaviest apps, for the compact popover list.
+    func topGroups(_ count: Int, by order: GroupOrder) -> [ProcessGroup] {
+        let sorted = groups.sorted { order == .memory ? $0.ramBytes > $1.ramBytes : $0.cpuPercent > $1.cpuPercent }
+        return Array(sorted.prefix(count))
     }
 
     func start() {

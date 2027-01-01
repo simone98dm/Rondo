@@ -73,16 +73,30 @@ public enum FileActions {
         pasteboard.writeObjects(urls as [NSURL])
     }
 
+    /// A line break in a name would run the rest as a command when pasted in a terminal: such paths are quoted as $'…'.
+    static func shellSafe(_ path: String) -> String {
+        guard path.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else { return path }
+        return "$'"
+            + path.unicodeScalars.map { scalar in
+                switch scalar {
+                case "'", "\\": "\\\(scalar)"
+                case _ where scalar.value < 0x80 && scalar.properties.generalCategory == .control: String(format: "\\x%02x", scalar.value)
+                default: String(scalar)
+                }
+            }.joined() + "'"
+    }
+
     public static func copyPaths(_ urls: [URL], to pasteboard: NSPasteboard = .general) {
         pasteboard.clearContents()
-        pasteboard.setString(urls.map(\.path).joined(separator: "\n"), forType: .string)
+        pasteboard.setString(urls.map { shellSafe($0.path) }.joined(separator: "\n"), forType: .string)
     }
 
     /// Moves into `folder`, renaming on collision. Returns the new locations.
     public static func move(_ urls: [URL], to folder: URL) throws -> [URL] {
         try urls.map { url in
-            let target = OutputNamer.unique(in: folder, base: url.deletingPathExtension().lastPathComponent,
-                                            ext: url.pathExtension.isEmpty ? nil : url.pathExtension)
+            let target = OutputNamer.unique(
+                in: folder, base: url.deletingPathExtension().lastPathComponent,
+                ext: url.pathExtension.isEmpty ? nil : url.pathExtension)
             try FileManager.default.moveItem(at: url, to: target)
             return target
         }

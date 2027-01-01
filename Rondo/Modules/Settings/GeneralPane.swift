@@ -2,12 +2,11 @@ import ServiceManagement
 import SwiftUI
 
 struct GeneralPane: View {
-    @Environment(PermissionCenter.self) private var permissions
+    @Environment(PopoverState.self) private var popover
     @Environment(AppSettings.self) private var settings
     @Environment(WindowManagerService.self) private var windowManager
     @Environment(TabSwitchService.self) private var tabSwitch
     @Environment(ToastCenter.self) private var toasts
-    @Environment(SystemMonitorService.self) private var monitor
     @Environment(WindowRingService.self) private var ring
     @Environment(FileConverterController.self) private var converter
     @Environment(UpdateChecker.self) private var updates
@@ -38,26 +37,28 @@ struct GeneralPane: View {
                 Text("Updates")
             }
 
-            Section {
-                Picker("Update stats every", selection: Binding(get: { monitor.interval }, set: { monitor.interval = $0 })) {
-                    ForEach(SystemMonitorService.intervals, id: \.self) { Text("\(Int($0)) s").tag($0) }
+            Section("About") {
+                LabeledContent("Version", value: version)
+                Button {
+                    popover.open(.about)
+                } label: {
+                    Label("About Rondo…", systemImage: "info.circle")
                 }
-                .accessibilityLabel("Update stats every")
-            } header: {
-                Text("System monitoring")
-            } footer: {
-                Text("Process lists and sensors are only read while the popover or System Monitor window is open.")
-            }
-
-            Section {
-                PermissionStatusRow(title: "Accessibility", detail: "Window zones, switcher and keyboard features",
-                                    isGranted: permissions.isAccessibilityGranted, pane: .accessibility)
-                PermissionStatusRow(title: "Screen Recording", detail: "Live thumbnails in the window switcher (optional)",
-                                    isGranted: permissions.isScreenRecordingGranted, pane: .screenRecording)
-            } header: {
-                Text("Permissions")
-            } footer: {
-                Text("Changes are picked up automatically; no relaunch needed.")
+                .pointerStyle(.link)
+                Button {
+                    popover.open(.welcome)
+                } label: {
+                    Label("Show Welcome…", systemImage: "hand.wave")
+                }
+                .pointerStyle(.link)
+                Link(destination: URL(string: "https://github.com/simone98dm/rondo")!) {
+                    Label("Project on GitHub", systemImage: "arrow.up.forward.square")
+                }
+                .pointerStyle(.link)
+                Link(destination: URL(string: "https://github.com/simone98dm/rondo/issues")!) {
+                    Label("Report a problem", systemImage: "exclamationmark.bubble")
+                }
+                .pointerStyle(.link)
             }
 
             Section {
@@ -76,12 +77,17 @@ struct GeneralPane: View {
                 ring.reset()
                 converter.settings.reset()
                 updates.reset()
-                converter.apply(showOnboarding: false)
+                converter.apply()
                 toasts.show("All settings were reset")
             }
         } message: {
             Text("This can't be undone.")
         }
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
 
     private func setLaunchAtLogin(_ enabled: Bool) {
@@ -92,34 +98,5 @@ struct GeneralPane: View {
             launchError = "Couldn't change the login item: \(error.localizedDescription)"
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
-    }
-}
-
-/// Granted / missing permission with a link to System Settings.
-struct PermissionStatusRow: View {
-    let title: String
-    let detail: String
-    let isGranted: Bool
-    let pane: PermissionCenter.Pane
-
-    var body: some View {
-        HStack {
-            Image(systemName: isGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(isGranted ? Color.green : Theme.warning)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if isGranted {
-                Text("Granted").foregroundStyle(.secondary)
-            } else {
-                Button("Open System Settings") { PermissionCenter.openSettings(pane) }
-                    .pointerStyle(.link)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(isGranted ? "Granted" : "Not granted")
     }
 }

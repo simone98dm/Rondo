@@ -1,7 +1,7 @@
+import AppKit
 import CoreGraphics
 import CoreImage
 import CoreText
-import AppKit
 
 /// Non-destructive photo edit description, rendered by `PhotoEditor.render`.
 /// All rects are normalized (0...1) with a top-left origin, relative to the original image.
@@ -12,7 +12,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         public var kind: Kind
         public var rect: CGRect
         public var color: String = "#FF3B30"
-        public var lineWidth: Double = 0.006   // fraction of the image's longer side
+        public var lineWidth: Double = 0.006  // fraction of the image's longer side
         public var text: String = ""
         public init(kind: Kind, rect: CGRect, color: String = "#FF3B30", text: String = "") {
             self.kind = kind; self.rect = rect; self.color = color; self.text = text
@@ -20,13 +20,13 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     }
 
     public var crop: CGRect?
-    public var rotation = 0           // degrees clockwise: 0, 90, 180, 270
+    public var rotation = 0  // degrees clockwise: 0, 90, 180, 270
     public var flipHorizontal = false
-    public var brightness = 0.0       // -1...1
-    public var contrast = 1.0         // 0.25...2
-    public var saturation = 1.0       // 0...2
-    public var exposure = 0.0         // EV -2...2
-    public var warmth = 0.0           // -1...1
+    public var brightness = 0.0  // -1...1
+    public var contrast = 1.0  // 0.25...2
+    public var saturation = 1.0  // 0...2
+    public var exposure = 0.0  // EV -2...2
+    public var warmth = 0.0  // -1...1
     /// Arrow shapes keep a signed rect (origin = tail, origin + size = head).
     public var shapes: [Shape] = []
 
@@ -44,22 +44,31 @@ public enum PhotoEditor {
         let extent = image.extent
 
         // 1. Adjustments
-        image = image.applyingFilter("CIColorControls", parameters: [
-            kCIInputBrightnessKey: edit.brightness * 0.5, kCIInputContrastKey: edit.contrast, kCIInputSaturationKey: edit.saturation,
-        ])
+        image = image.applyingFilter(
+            "CIColorControls",
+            parameters: [
+                kCIInputBrightnessKey: edit.brightness * 0.5, kCIInputContrastKey: edit.contrast, kCIInputSaturationKey: edit.saturation,
+            ])
         if edit.exposure != 0 { image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: edit.exposure]) }
         if edit.warmth != 0 {
-            image = image.applyingFilter("CITemperatureAndTint", parameters: [
-                "inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 6500 - edit.warmth * 3000, y: 0),
-            ])
+            image = image.applyingFilter(
+                "CITemperatureAndTint",
+                parameters: [
+                    "inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 6500 - edit.warmth * 3000, y: 0),
+                ])
         }
 
         // 2. Region redactions (pixelate / blur) composited from filtered copies.
         for shape in edit.shapes where shape.kind == .pixelate || shape.kind == .blur {
             let rect = pixelRect(shape.rect, in: extent)
-            let filtered = shape.kind == .pixelate
-                ? image.applyingFilter("CIPixellate", parameters: [kCIInputScaleKey: max(8, max(extent.width, extent.height) / 60),
-                                                                  kCIInputCenterKey: CIVector(x: rect.minX, y: rect.minY)])
+            let filtered =
+                shape.kind == .pixelate
+                ? image.applyingFilter(
+                    "CIPixellate",
+                    parameters: [
+                        kCIInputScaleKey: max(8, max(extent.width, extent.height) / 60),
+                        kCIInputCenterKey: CIVector(x: rect.minX, y: rect.minY),
+                    ])
                 : image.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(extent.width, extent.height) / 50])
             image = filtered.cropped(to: rect).composited(over: image)
         }
@@ -72,8 +81,10 @@ public enum PhotoEditor {
 
         // 4. Crop, flip, rotate
         if let crop = edit.crop {
-            let r = CGRect(x: crop.minX * CGFloat(cg.width), y: crop.minY * CGFloat(cg.height),
-                           width: crop.width * CGFloat(cg.width), height: crop.height * CGFloat(cg.height)).integral
+            let r = CGRect(
+                x: crop.minX * CGFloat(cg.width), y: crop.minY * CGFloat(cg.height),
+                width: crop.width * CGFloat(cg.width), height: crop.height * CGFloat(cg.height)
+            ).integral
             guard let cropped = cg.cropping(to: r.intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))) else {
                 throw ConversionError("Crop area is empty")
             }
@@ -134,7 +145,7 @@ public enum PhotoEditor {
         let w = swap ? image.height : image.width, h = swap ? image.width : image.height
         guard let ctx = ImageEngine.context(width: w, height: h) else { throw ConversionError("Render failed") }
         ctx.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
-        ctx.rotate(by: -CGFloat(quarter) * .pi / 2)   // clockwise
+        ctx.rotate(by: -CGFloat(quarter) * .pi / 2)  // clockwise
         if flip { ctx.scaleBy(x: -1, y: 1) }
         ctx.draw(image, in: CGRect(x: -CGFloat(image.width) / 2, y: -CGFloat(image.height) / 2, width: CGFloat(image.width), height: CGFloat(image.height)))
         guard let result = ctx.makeImage() else { throw ConversionError("Render failed") }
@@ -148,8 +159,9 @@ public enum PhotoEditor {
     public static func cgColor(hex: String) -> CGColor {
         let clean = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         let value = UInt32(clean, radix: 16) ?? 0xFF3B30
-        return CGColor(red: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
-                       blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        return CGColor(
+            red: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     /// Renders the edit and writes it beside the original as "<name> edited.<ext>".
@@ -157,8 +169,11 @@ public enum PhotoEditor {
         let inExt = canonicalExtension(of: input)
         let ext = ImageEngine.utis[inExt] != nil || inExt == "webp" ? inExt : "png"
         let output = output ?? OutputNamer.output(for: input, ext: ext, suffix: " edited")
-        try ImageEngine.write(try render(try ImageEngine.load(input), edit: edit), to: output, ext: ext, quality: 0.92,
-                              metadata: ImageEngine.properties(input))
+        // hiding part of a photo and leaving its GPS position in would defeat the purpose
+        let isRedacted = edit.shapes.contains { [.blackout, .pixelate, .blur].contains($0.kind) }
+        try ImageEngine.write(
+            try render(try ImageEngine.load(input), edit: edit), to: output, ext: ext, quality: 0.92,
+            metadata: isRedacted ? nil : ImageEngine.properties(input))
         return output
     }
 }

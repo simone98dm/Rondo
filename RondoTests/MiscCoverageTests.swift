@@ -1,6 +1,7 @@
 import AppKit
 import RondoCore
 import Testing
+
 @testable import Rondo
 
 @MainActor
@@ -25,9 +26,9 @@ struct MiscCoverageTests {
     }
 
     @Test func settingsSectionsSearch() {
-        #expect(SettingsSection.windowRing.matches("mouse"))
-        #expect(SettingsSection.fileConverter.matches("FFMPEG"))
-        #expect(!SettingsSection.about.matches("ffmpeg"))
+        #expect(SettingsSection.windows.matches("mouse"))
+        #expect(SettingsSection.setup.matches("FFMPEG"))
+        #expect(!SettingsSection.general.matches("ffmpeg"))
         #expect(SettingsSection.general.matches("  "))
         for section in SettingsSection.allCases {
             #expect(!section.title.isEmpty)
@@ -35,7 +36,7 @@ struct MiscCoverageTests {
         }
         let state = SettingsState()
         state.search = "sleep"
-        #expect(state.visibleSections == [.power])
+        #expect(state.visibleSections == [.now])
     }
 
     @Test func popoverTabsAndAdjacency() {
@@ -43,12 +44,9 @@ struct MiscCoverageTests {
         state.selectAdjacent(-1)
         #expect(state.selectedTab == AppTab.allCases.last)
         state.selectAdjacent(1)
-        #expect(state.selectedTab == .system)
-        state.select(.disk)
-        #expect(state.visitedTabs.contains(.disk))
-        for tab in AppTab.allCases {
-            #expect(NSImage(systemSymbolName: tab.icon, accessibilityDescription: nil) != nil, "\(tab.icon)")
-        }
+        #expect(state.selectedTab == .now)
+        state.select(.windows)
+        #expect(state.visitedTabs == [.now, .windows, .files])
     }
 
     @Test func ringSignalsWithoutPermissionAreHarmless() {
@@ -60,6 +58,8 @@ struct MiscCoverageTests {
         #expect(!ring.isRingVisible)
         _ = WindowRingService.screenUnderCursor()
         for size in WindowRingService.RingSize.allCases { #expect(size.diameter > 0 && !size.title.isEmpty) }
+        #expect(ring.outerRadius > ring.hubRadius)
+        #expect(ring.panelSide >= 2 * (ring.outerRadius + WindowRingService.bandWidth))
     }
 
     @Test func jobOutputsCanMoveToAFolder() throws {
@@ -87,5 +87,6 @@ struct MiscCoverageTests {
         let center = PermissionCenter(checker: .init(accessibility: { true }, screenRecording: { false }))
         center.startMonitoring()
         #expect(center.isAccessibilityGranted && !center.isScreenRecordingGranted)
+        #expect(center.missingCount == 2)
     }
 }

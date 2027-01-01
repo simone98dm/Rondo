@@ -16,7 +16,7 @@ final class PopoverUITests: XCTestCase {
         let app = launch()
         let window = app.windows["Rondo"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        for title in ["System", "Disk", "Windows", "Switcher", "Convert"] {
+        for title in ["Now", "Windows", "Files"] {
             let tab = window.buttons[title]
             XCTAssertTrue(tab.exists, "missing tab \(title)")
             tab.click()
@@ -27,11 +27,10 @@ final class PopoverUITests: XCTestCase {
         let app = launch()
         let window = app.windows["Rondo"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        window.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(window.staticTexts["Accessibility Required"].waitForExistence(timeout: 3))
         window.typeKey("2", modifierFlags: .command)
-        // Disk tab: an analysis (Rescan) or, without Mole, the setup prompt
-        XCTAssertTrue(window.buttons["Rescan"].waitForExistence(timeout: 30) || window.buttons["Set Up Mole…"].exists)
+        XCTAssertTrue(window.staticTexts["Accessibility Required"].waitForExistence(timeout: 3))
+        window.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(window.buttons["Tools, compress, crop, metadata"].waitForExistence(timeout: 3))
     }
 
     func testGearOpensSettingsWindow() {
@@ -42,32 +41,38 @@ final class PopoverUITests: XCTestCase {
         XCTAssertTrue(app.windows["settings"].waitForExistence(timeout: 5))
     }
 
-    func testConverterToggleSwitchesState() {
-        let app = launch()
+    func testConverterCanBeTurnedBackOnFromFilesTab() {
+        let app = launch(["--open-settings=files"])
+        let settings = app.windows["settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        // the popover window can cover the switch: bring Settings to the front, then the popover again
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).click()
+        settings.switches["Open wheels while dragging files"].firstMatch.click()
         let window = app.windows["Rondo"]
-        XCTAssertTrue(window.waitForExistence(timeout: 10))
-        window.buttons["Convert"].click()
-        let toggle = window.descendants(matching: .any)["Enable File Converter"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 3), app.debugDescription)
-        XCTAssertEqual("\(toggle.value ?? "")", "1") // on by default
-        toggle.click()
+        settings.buttons[XCUIIdentifierCloseWindow].click()
+        window.buttons["Files"].click()
         XCTAssertTrue(window.buttons["Turn On"].waitForExistence(timeout: 3))
         window.buttons["Turn On"].click()
-        XCTAssertEqual("\(toggle.value ?? "")", "1")
+        XCTAssertTrue(window.buttons["Convert, to another format"].waitForExistence(timeout: 3))
     }
 
     func testTabStateSurvivesSwitching() {
         let app = launch()
         let window = app.windows["Rondo"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        window.typeKey("2", modifierFlags: .command)
-        // Mole may be missing on the test machine: then the tab offers setup instead of an analysis
-        let ready = window.buttons["Rescan"].waitForExistence(timeout: 30) || window.buttons["Set Up Mole…"].exists
-        XCTAssertTrue(ready)
+        window.radioButtons["CPU"].click()
+        window.typeKey("3", modifierFlags: .command)
         window.typeKey("1", modifierFlags: .command)
-        window.typeKey("2", modifierFlags: .command)
-        // the Disk tab is kept alive: no fresh analysis or empty state when coming back
-        XCTAssertFalse(window.buttons["Analyze Disk"].exists)
-        XCTAssertTrue(window.buttons["Rescan"].exists || window.buttons["Set Up Mole…"].exists)
+        XCTAssertEqual(window.radioButtons["CPU"].value as? Int, 1)
+    }
+
+    func testWindowHugsTheSelectedTab() {
+        let app = launch()
+        let window = app.windows["Rondo"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        let now = window.frame.height
+        window.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(window.buttons["Convert, to another format"].waitForExistence(timeout: 3))
+        XCTAssertLessThan(window.frame.height, now)
     }
 }

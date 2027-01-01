@@ -1,64 +1,65 @@
 import CoreGraphics
 import Foundation
 import Testing
+
 @testable import Rondo
 
 // Samples trimmed from real Mole 1.68 output.
 private let analyzeJSON = """
-{
-  "scan_status": "partial", "path": "/", "overview": true, "total_size": 295427734160,
-  "entries": [
-    {"scan_status": "partial", "name": "Home", "path": "/Users/me", "size": 84167418695, "is_dir": true},
-    {"scan_status": "complete", "name": "Gradle Cache", "path": "/Users/me/.gradle/caches", "size": 5303107584, "is_dir": true, "insight": true, "cleanable": true},
-    {"scan_status": "complete", "name": "User Library", "path": "/Users/me/Library", "size": 119069413376, "is_dir": true},
-    {"scan_status": "unavailable", "name": "iOS Backups", "path": "/Users/me/Library/Application Support/MobileSync/Backup", "size": 0, "is_dir": true, "insight": true}
-  ],
-  "large_files": []
-}
-"""
+    {
+      "scan_status": "partial", "path": "/", "overview": true, "total_size": 295427734160,
+      "entries": [
+        {"scan_status": "partial", "name": "Home", "path": "/Users/me", "size": 84167418695, "is_dir": true},
+        {"scan_status": "complete", "name": "Gradle Cache", "path": "/Users/me/.gradle/caches", "size": 5303107584, "is_dir": true, "insight": true, "cleanable": true},
+        {"scan_status": "complete", "name": "User Library", "path": "/Users/me/Library", "size": 119069413376, "is_dir": true},
+        {"scan_status": "unavailable", "name": "iOS Backups", "path": "/Users/me/Library/Application Support/MobileSync/Backup", "size": 0, "is_dir": true, "insight": true}
+      ],
+      "large_files": []
+    }
+    """
 
 private let cleanDryRun = """
-\u{1B}[1mClean Your Mac\u{1B}[0m
+    \u{1B}[1mClean Your Mac\u{1B}[0m
 
-Dry Run Mode, Preview only, no deletions
+    Dry Run Mode, Preview only, no deletions
 
-◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
+    ◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
 
-➤ User essentials
-  ○ User app cache · 10 items, 1.77GB dry
-  ◎ Trash · skipped, grant Full Disk Access to your terminal
+    ➤ User essentials
+      ○ User app cache · 10 items, 1.77GB dry
+      ◎ Trash · skipped, grant Full Disk Access to your terminal
 
-➤ Large files
-  ⊙ Docker Desktop data · 49.06GB · ~/Library/Containers/com.docker.docker/Data
+    ➤ Large files
+      ⊙ Docker Desktop data · 49.06GB · ~/Library/Containers/com.docker.docker/Data
 
-➤ Time Machine
-  ✓ Nothing to clean
+    ➤ Time Machine
+      ✓ Nothing to clean
 
-======================================================================
-Dry run complete - no changes made
-Potential space: 3.07GB · 147 items
-Detailed file list: /Users/me/.config/mole/clean-list.txt
-======================================================================
-"""
+    ======================================================================
+    Dry run complete - no changes made
+    Potential space: 3.07GB · 147 items
+    Detailed file list: /Users/me/.config/mole/clean-list.txt
+    ======================================================================
+    """
 
 private let cleanList = """
-# Mole Cleanup Preview - 2026-11-05 09:45:16
-#
-# Example:
-#   /Users/*/Library/Caches/com.example.app
-#
+    # Mole Cleanup Preview - 2026-11-05 09:45:16
+    #
+    # Example:
+    #   /Users/*/Library/Caches/com.example.app
+    #
 
 
-=== User essentials ===
-/Users/me/Library/Caches/Google  # 1.65GB
-/Users/me/Library/Caches/Homebrew  # 39.5MB
-/Users/me/Library/Logs/Assistant  # 0B
+    === User essentials ===
+    /Users/me/Library/Caches/Google  # 1.65GB
+    /Users/me/Library/Caches/Homebrew  # 39.5MB
+    /Users/me/Library/Logs/Assistant  # 0B
 
-=== Browsers ===
-/Users/me/Library/Caches/Odd  # name  # 41KB
+    === Browsers ===
+    /Users/me/Library/Caches/Odd  # name  # 41KB
 
-=== Empty ===
-"""
+    === Empty ===
+    """
 
 @MainActor
 struct MoleOutputTests {
@@ -83,8 +84,11 @@ struct MoleOutputTests {
         #expect(report.sections.map(\.title) == ["User essentials", "Large files", "Time Machine"])
         #expect(report.sections[0].items.map(\.kind) == [.pending, .skipped])
         #expect(report.sections[1].items.first?.kind == .hint)
-        #expect(report.summary == ["Dry run complete - no changes made", "Potential space: 3.07GB · 147 items",
-                                   "Detailed file list: /Users/me/.config/mole/clean-list.txt"])
+        #expect(
+            report.summary == [
+                "Dry run complete - no changes made", "Potential space: 3.07GB · 147 items",
+                "Detailed file list: /Users/me/.config/mole/clean-list.txt",
+            ])
     }
 
     @Test func parsesCleanListGroupsAndDropsEmptyOnes() {
@@ -122,8 +126,9 @@ nonisolated private final class FakeMole: @unchecked Sendable {
 @MainActor
 struct MoleServiceTests {
     private func makeService(_ fake: FakeMole, installed: Bool = true, cleanList: URL? = nil) -> MoleService {
-        MoleService(defaults: makeDefaults(), locate: { installed ? "/opt/homebrew/bin/mo" : nil },
-                    runner: fake.runner, cleanListURL: cleanList ?? URL(fileURLWithPath: "/nonexistent"))
+        MoleService(
+            defaults: makeDefaults(), locate: { installed ? "/opt/homebrew/bin/mo" : nil },
+            runner: fake.runner, cleanListURL: cleanList ?? URL(fileURLWithPath: "/nonexistent"))
     }
 
     @Test func missingMoleDisablesActionsAndExplainsInstall() async {
@@ -208,14 +213,6 @@ struct MoleServiceTests {
         mole.dismissError()
         #expect(mole.errorMessage == nil)
     }
-
-    @Test func onboardingFlagPersists() {
-        let defaults = makeDefaults()
-        let mole = MoleService(defaults: defaults, locate: { nil }, runner: FakeMole().runner)
-        #expect(!mole.hasOnboarded)
-        mole.hasOnboarded = true
-        #expect(MoleService(defaults: defaults, locate: { nil }, runner: FakeMole().runner).hasOnboarded)
-    }
 }
 
 @MainActor
@@ -265,7 +262,7 @@ struct DiskChartTests {
         let rect = CGRect(x: 0, y: 0, width: 600, height: 400)
         let values: [Double] = [6, 0, 6, 4, 3, 2, 2, 1]
         let tiles = Treemap.layout(values, in: rect)
-        #expect(tiles.count == 7) // the zero is skipped
+        #expect(tiles.count == 7)  // the zero is skipped
         let area = tiles.reduce(0) { $0 + $1.rect.width * $1.rect.height }
         #expect(abs(area - rect.width * rect.height) < 1)
         for tile in tiles {
@@ -288,5 +285,30 @@ struct DiskChartTests {
     @Test func treemapHandlesEmptyInput() {
         #expect(Treemap.layout([], in: CGRect(x: 0, y: 0, width: 10, height: 10)).isEmpty)
         #expect(Treemap.layout([1], in: .zero).isEmpty)
+    }
+}
+
+@Suite("Mole hostile input")
+struct MoleHostileInputTests {
+    @Test("Mole gets only the variables it needs")
+    func environmentIsAllowlisted() {
+        let child = MoleService.childEnvironment(from: ["HOME": "/Users/me", "BASH_ENV": "/tmp/evil.sh", "DYLD_INSERT_LIBRARIES": "x", "PATH": "/tmp"])
+        #expect(Set(child.keys) == ["HOME", "PATH", "NO_COLOR"])
+        // system tools win over anything planted in Homebrew's folder
+        #expect(child["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin")
+    }
+
+    @Test("Huge sizes don't overflow")
+    func hugeSum() {
+        #expect([Int64.max, .max, 5].clampedSum == .max)
+        #expect([Int64(1), 2].clampedSum == 3)
+        let group = MoleCleanList.Group(title: "x", candidates: [.init(path: "/a", bytes: .max), .init(path: "/b", bytes: 1)])
+        #expect(group.bytes == .max)
+    }
+
+    @Test("A size too large for Int64 is ignored")
+    func hugeSize() {
+        #expect(MoleSize.bytes("9e99TB") == nil)
+        #expect(MoleSize.bytes("1.5KB") == 1500)
     }
 }

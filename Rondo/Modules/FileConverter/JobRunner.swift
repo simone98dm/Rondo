@@ -19,7 +19,7 @@ final class JobRunner {
 
     func run(_ title: String, near point: NSPoint, _ work: @escaping () throws -> ToolResult) {
         hud.show(.working(title), near: point)
-        let outputFolder = settings.outputFolder // read on the main actor, before going to the job queue
+        let outputFolder = settings.outputFolder  // read on the main actor, before going to the job queue
         queue.async {
             let outcome = Result { try work() }.flatMap { result -> Result<ToolResult, Error> in
                 guard case .files(let files) = result, let folder = outputFolder else { return .success(result) }
@@ -45,7 +45,7 @@ final class JobRunner {
             NSApp.activate()
             alert.runModal()
         case .failure(let error):
-            NSLog("File Converter job failed: \(error)")
+            NSLog("%@", "File Converter job failed: \(error)")
             hud.show(.failed(error.localizedDescription), near: point)
         }
     }

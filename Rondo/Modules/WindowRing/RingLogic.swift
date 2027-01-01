@@ -30,6 +30,9 @@ nonisolated enum RingLogic {
             }
         }
 
+        /// Whether a second zone sits in the outer band.
+        var hasOuterZone: Bool { outerZone != zone }
+
         /// Center angle in radians (y up).
         var angle: CGFloat { CGFloat(rawValue) * .pi / 4 }
     }

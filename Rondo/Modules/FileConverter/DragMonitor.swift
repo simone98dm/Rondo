@@ -68,13 +68,16 @@ final class DragMonitor {
         pollKeys()
         let pasteboard = dragPasteboard
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        guard let kind = session.update(pasteboardChangeCount: pasteboard.changeCount, hasFiles: !urls.isEmpty,
-                                        flags: NSEvent.modifierFlags, binding: ConverterSettings.shared.binding) else { return }
+        guard
+            let kind = session.update(
+                pasteboardChangeCount: pasteboard.changeCount, hasFiles: !urls.isEmpty,
+                flags: NSEvent.modifierFlags, binding: ConverterSettings.shared.binding)
+        else { return }
         dragURLs = urls
         allItems = Self.items(for: kind, urls: urls)
         // Keep the wheel where it first opened when switching kinds mid-drag.
-        let origin = panel.isVisible ? NSPoint(x: panel.frame.midX, y: panel.frame.midY) : Self.cursor
-        panel.show(kind: kind, items: allItems, fileCount: urls.count, at: origin)
+        let origin = panel.isVisible ? panel.wheelCenter : Self.cursor
+        panel.show(kind: kind, items: allItems, files: urls, at: origin)
     }
 
     /// Live cursor from the window server. NSEvent.mouseLocation can lag behind during another app's drag.
@@ -147,10 +150,10 @@ final class DragMonitor {
         guard panel.isVisible else { return }
         let view = panel.wheelView
         switch code {
-        case 123, 126: view.highlighted = view.geometry.step(from: view.highlighted, by: -1)   // left, up
-        case 124, 125: view.highlighted = view.geometry.step(from: view.highlighted, by: 1)    // right, down
-        case 53: session.dismiss(); panel.hide()                                               // escape
-        case 36, 76:                                                                            // return / enter
+        case 123, 126: view.highlighted = view.geometry.step(from: view.highlighted, by: -1)  // left, up
+        case 124, 125: view.highlighted = view.geometry.step(from: view.highlighted, by: 1)  // right, down
+        case 53: session.dismiss(); panel.hide()  // escape
+        case 36, 76:  // return / enter
             // Enter with nothing highlighted opens the full option list.
             let item = view.highlighted.map { view.items[$0] } ?? WheelItem(id: "__more", label: "", symbol: "")
             handleDrop(item, dragURLs, Self.cursor)

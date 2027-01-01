@@ -3,6 +3,7 @@ import SwiftUI
 /// Explains a missing permission and links to System Settings. Disappears by itself once granted
 /// (PermissionCenter re-checks), so no relaunch is needed.
 struct PermissionView: View {
+    @Environment(PermissionCenter.self) private var permissions
     var title = "Accessibility Required"
     var message = "Rondo needs Accessibility access to move and resize windows."
     var pane: PermissionCenter.Pane = .accessibility
@@ -20,7 +21,7 @@ struct PermissionView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                PermissionCenter.openSettings(pane)
+                permissions.request(pane)
             } label: {
                 Label("Open System Settings", systemImage: "arrow.up.forward.app")
             }

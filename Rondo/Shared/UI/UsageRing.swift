@@ -1,71 +1,64 @@
 import SwiftUI
 
-/// Circular usage gauge. Exposed to VoiceOver as one element with a value; level shown by
-/// colour plus a text badge, never colour alone.
+/// Usage gauge shaped like Rondo's icon: an arc open at the bottom. One VoiceOver element with a value;
+/// the level shows as colour plus text, never colour alone.
 struct UsageRing: View {
-    static let lineWidth: CGFloat = 6
+    private static let lineWidth: CGFloat = 9
+    /// Share of the circle the arc covers, and the angle where it starts (centers the gap at the bottom).
+    private static let sweep = 0.78
+    private static let startAngle = Angle.degrees(90 + 360 * (1 - sweep) / 2)
 
     let fraction: Double  // 0–1
     let label: String
-    let symbol: String
     let detail: String
-    var size: CGFloat = 64
-    var action: (() -> Void)?
+    var size: CGFloat = 92
+    let action: () -> Void
 
     private var clamped: Double { min(1, max(0, fraction)) }
     private var level: UsageLevel { UsageLevel(fraction: clamped) }
+    private var percent: Int { Int((clamped * 100).rounded()) }
 
     var body: some View {
-        Group {
-            if let action {
-                // plain button: clickable but no hover/press highlight
-                Button(action: action) { content.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .pointerStyle(.link)
-                    .accessibilityHint("Shows details")
-            } else {
-                content
+        Button(action: action) {
+            VStack(spacing: 2) {
+                gauge
+                HStack(spacing: 4) {
+                    Text(label).font(.callout.weight(.semibold))
+                    if let name = level.label {
+                        Text(name).font(.callout.weight(.semibold)).foregroundStyle(Theme.color(for: level))
+                    }
+                }
+                Text(detail).font(.caption).foregroundStyle(.secondary)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
         }
-        .frame(maxWidth: .infinity)
-        .help(detail)
+        .buttonStyle(.rondoTile)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(label)
-        .accessibilityValue("\(Int((clamped * 100).rounded())) percent\(level.label.map { ", \($0)" } ?? ""). \(detail)")
+        .accessibilityValue("\(percent) percent\(level.label.map { ", \($0)" } ?? ""). \(detail)")
+        .accessibilityHint("Shows details")
+        .accessibilityAction(.default, action)
     }
 
-    private var content: some View {
-        VStack(spacing: 4) {
-            ZStack {
-                Circle()
-                    .stroke(Color.secondary.opacity(0.2), lineWidth: Self.lineWidth)
-                Circle()
-                    .trim(from: 0, to: clamped)
-                    .stroke(Theme.color(for: level), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                // ponytail: no easing on live updates; animating every 2 s sample doubled the popover's CPU
-                VStack(spacing: 1) {
-                    Image(systemName: symbol)
-                        .font(.system(size: size * 0.2))
-                        .foregroundStyle(.secondary)
-                    Text("\(Int((clamped * 100).rounded()))%")
-                        .font(.system(size: size * 0.2, weight: .semibold).monospacedDigit())
-                }
-            }
-            .frame(width: size, height: size)
-
-            HStack(spacing: 3) {
-                Text(label).font(.caption.weight(.medium))
-                if let symbol = level.symbol {
-                    Image(systemName: symbol)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.color(for: level))
-                }
-            }
-            Text(level.label ?? " ")
-                .font(.caption2)
-                .foregroundStyle(Theme.color(for: level))
+    private var gauge: some View {
+        // no easing on live updates: animating every sample doubled the popover's CPU
+        ZStack {
+            arc(1).stroke(Color.secondary.opacity(0.2), style: Self.stroke)
+            arc(clamped).stroke(Theme.color(for: level), style: Self.stroke)
+            Text("\(percent)%").font(.system(size: size * 0.23, weight: .bold).monospacedDigit())
         }
-        .padding(3)  // keeps the popover height unchanged (no scrollbar)
+        .padding(Self.lineWidth / 2)
+        .frame(width: size, height: size)
+        .padding(.bottom, -size * 0.08)  // the open bottom leaves room for the label
+    }
+
+    private static let stroke = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+
+    private func arc(_ value: Double) -> some Shape {
+        Circle().trim(from: 0, to: Self.sweep * value).rotation(Self.startAngle)
     }
 }

@@ -3,94 +3,104 @@ import RondoCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Popover tab: status, a drop zone (accessible alternative to the mid-drag wheel) and recents.
+/// Popover Files tab: a drop zone, the three wheels with their keys (also buttons, the accessible
+/// alternative to dragging) and recent results.
 struct ConverterView: View {
+    private static let recentCount = 4
+
     @Environment(FileConverterController.self) private var converter
-    @Environment(PopoverState.self) private var popover
     @State private var isTargeted = false
     @State private var droppedFiles: [URL] = []
 
     private var settings: ConverterSettings { converter.settings }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                TabHeader(title: "File Converter", symbol: "arrow.triangle.2.circlepath",
-                          subtitle: "Drag a file, tap ⇧ ⌘ or ⌃, drop on the wheel.") {
-                    Toggle("Enable File Converter", isOn: Binding(get: { settings.isEnabled }, set: { converter.setEnabled($0) }))
-                    .accessibilityLabel("Enable File Converter")
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .pointerStyle(.link)
-                }
-                .padding(.horizontal, -16)
-
-                if settings.isEnabled {
-                    dropZone
-                    dependencies
-                    recents
-                } else {
-                    EmptyStateView(symbol: "power", message: "The File Converter is off. Turn it on to use the drag wheels.",
-                                   actionTitle: "Turn On") { converter.setEnabled(true) }
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            if settings.isEnabled {
+                dropZone
+                wheels
+                recents
+            } else {
+                EmptyStateView(
+                    symbol: "power", message: "The File Converter is off. Turn it on to use the drag wheels.",
+                    actionTitle: "Turn On"
+                ) { converter.setEnabled(true) }
             }
-            .padding(16)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+    }
+
+    private var dropTitle: String {
+        switch droppedFiles.count {
+        case 0: "Drop files here"
+        case 1: droppedFiles[0].lastPathComponent
+        default: "\(droppedFiles.count) files"
         }
     }
 
     private var dropZone: some View {
-        VStack(spacing: 10) {
-            Image(systemName: isTargeted ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
+        VStack(spacing: 8) {
+            Image(systemName: isTargeted || !droppedFiles.isEmpty ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
                 .font(.system(size: 26))
                 .foregroundStyle(isTargeted ? Color.accentColor : .secondary)
                 .accessibilityHidden(true)
-            Text(droppedFiles.isEmpty ? "Drop files here" : droppedFiles.count == 1 ? droppedFiles[0].lastPathComponent : "\(droppedFiles.count) files")
-                .font(.callout.weight(.medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            HStack(spacing: 6) {
-                actionButton("Convert", symbol: "arrow.triangle.2.circlepath", kind: .convert)
-                actionButton("Tools", symbol: "wrench.and.screwdriver", kind: .tools)
-                actionButton("Actions", symbol: "square.and.arrow.up", kind: .actions)
-            }
+            Text(dropTitle).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
         }
-        .frame(maxWidth: .infinity)
         .padding(16)
+        .frame(maxWidth: .infinity)
+        .frame(height: 112)
         .background(RoundedRectangle(cornerRadius: 12).fill(isTargeted ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isTargeted ? Color.accentColor : .secondary.opacity(0.4),
-                                                                 style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12).strokeBorder(
+                isTargeted ? Color.accentColor : .secondary.opacity(0.5),
+                style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+        )
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             loadURLs(providers)
             return true
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Drop zone. Drop files, then pick Convert, Tools or Actions. Or use Choose Files.")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Drop zone. \(dropTitle)")
     }
 
-    private func actionButton(_ title: String, symbol: String, kind: WheelKind) -> some View {
-        Button {
-            if droppedFiles.isEmpty {
-                switch kind {
-                case .convert: converter.chooseConvert()
-                case .tools: converter.chooseTools()
-                case .actions: converter.chooseActions()
+    private var wheels: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(droppedFiles.isEmpty ? "Tap a key while you drag, or click to choose files" : "What do you want to do?")
+                .font(.callout.weight(.semibold))
+                .padding(.bottom, 2)
+            ForEach(WheelKind.allCases, id: \.self) { kind in
+                Button {
+                    start(kind)
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(settings.binding.keySymbols(for: kind))
+                            .font(.body.weight(.semibold))
+                            .frame(minWidth: 30, minHeight: 28)
+                            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                        Text(kind.title).fontWeight(.semibold).frame(width: 60, alignment: .leading)
+                        Text(kind.summary).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.callout)
                 }
-            } else {
-                converter.offer(kind, for: droppedFiles, at: NSEvent.mouseLocation)
+                .buttonStyle(.rondoRow)
+                .padding(.horizontal, -8)
+                .accessibilityLabel("\(kind.title), \(kind.summary)")
+                .accessibilityHint(droppedFiles.isEmpty ? "Chooses files first" : "Uses the dropped files")
             }
-        } label: {
-            Label(title, systemImage: symbol)
         }
-        .buttonStyle(.bordered)
-        .pointerStyle(.link)
-        .help(droppedFiles.isEmpty ? "Choose files to \(title.lowercased())" : "\(title) the dropped files")
     }
 
-    private var dependencies: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Helpers").font(.subheadline).foregroundStyle(.secondary)
-            DependencyRow(name: "ffmpeg", purpose: "video and audio", install: "brew install ffmpeg")
-            DependencyRow(name: "cwebp", purpose: "WebP output", install: "brew install webp")
+    private func start(_ kind: WheelKind) {
+        guard droppedFiles.isEmpty else {
+            converter.offer(kind, for: droppedFiles, at: NSEvent.mouseLocation)
+            return
+        }
+        switch kind {
+        case .convert: converter.chooseConvert()
+        case .tools: converter.chooseTools()
+        case .actions: converter.chooseActions()
         }
     }
 
@@ -98,26 +108,29 @@ struct ConverterView: View {
     private var recents: some View {
         let existing = settings.recents.filter { FileManager.default.fileExists(atPath: $0) }
         if !existing.isEmpty {
+            Divider()
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("Recent results").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Recent results").font(.callout.weight(.semibold))
                     Spacer()
-                    Button("Clear") { settings.clearRecents() }.buttonStyle(.rondo).font(.caption)
+                    Button("Clear") { settings.clearRecents() }.buttonStyle(.rondo).font(.callout)
                 }
-                ForEach(existing.prefix(5), id: \.self) { path in
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: {
+                ForEach(existing.prefix(Self.recentCount), id: \.self) { path in
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                    } label: {
                         HStack(spacing: 8) {
-                            Image(nsImage: IconCache.icon(forFile: path)).resizable().frame(width: 16, height: 16)
+                            Image(nsImage: IconCache.icon(forFile: path)).resizable().frame(width: 18, height: 18)
                             Text((path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
                             Spacer()
                         }
-                        .font(.caption)
+                        .font(.callout)
                     }
                     .buttonStyle(.rondoRow)
+                    .padding(.horizontal, -8)
                     .accessibilityHint("Shows the file in Finder")
                 }
             }
-            .padding(.horizontal, -8)
         }
     }
 
@@ -132,45 +145,27 @@ struct ConverterView: View {
     }
 }
 
-/// Whether a command-line helper is installed, with a copyable install command.
-struct DependencyRow: View {
-    let name: String
-    let purpose: String
-    let install: String
-    @State private var path: String?
-    @State private var checked = false
+extension WheelKind {
+    var summary: String {
+        switch self {
+        case .convert: "to another format"
+        case .tools: "compress, crop, metadata"
+        case .actions: "copy, move, AirDrop"
+        }
+    }
 
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: path != nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(path != nil ? Color.green : Theme.warning)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("\(name) · \(purpose)").font(.caption.weight(.medium))
-                Text(path ?? (checked ? "Not found: \(install)" : "Checking…"))
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
-            }
-            Spacer()
-            if checked, path == nil {
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(install, forType: .string)
-                }
-                .buttonStyle(.rondo)
-                .font(.caption)
-                .accessibilityLabel("Copy install command for \(name)")
-            }
+    var bindingKey: WritableKeyPath<ModifierBinding, UInt> {
+        switch self {
+        case .convert: \.convert
+        case .tools: \.tools
+        case .actions: \.actions
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(path != nil ? "Installed" : "Not installed")
-        .task {
-            let name = name
-            path = await Task.detached { Shell.which(name) }.value
-            checked = true
-        }
+    }
+}
+
+extension ModifierBinding {
+    /// The keys that open a wheel, e.g. "⇧".
+    func keySymbols(for kind: WheelKind) -> String {
+        ShortcutBinding.modifierSymbols(CGEventFlags(rawValue: UInt64(self[keyPath: kind.bindingKey])))
     }
 }

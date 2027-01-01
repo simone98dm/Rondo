@@ -13,7 +13,21 @@ public enum Zip {
     }
 
     public static func extract(_ archive: URL, to dir: URL) throws {
-        try Shell.run("/usr/bin/ditto", ["-x", "-k", archive.path, dir.path])
+        try Archive.checkSpace(dir)
+        try Shell.run("/usr/bin/ditto", ["-x", "-k", archive.path, dir.path], watching: { try Archive.checkSpace(dir) })
+    }
+
+    /// Reads a file of the extracted container `root`. Paths come from the document, so `../` and symlinks must not lead out of it.
+    static func data(at url: URL, in root: URL) throws -> Data {
+        func real(_ url: URL) -> String? {
+            guard let path = realpath(url.path, nil) else { return nil }
+            defer { free(path) }
+            return String(cString: path)
+        }
+        guard let file = real(url), let root = real(root), file.hasPrefix(root + "/") else {
+            throw ConversionError("\(url.lastPathComponent) is missing from the document")
+        }
+        return try Data(contentsOf: URL(fileURLWithPath: file))
     }
 
     /// Writes `files` (relative path -> contents) into a new zip.
@@ -42,23 +56,34 @@ final class XMLTextCollector: NSObject, XMLParserDelegate {
     struct Element { var name: String; var attributes: [String: String]; var text: String }
     private(set) var elements: [Element] = []
     private var open: [Int] = []
+    private var isTooDeep = false
     private let interesting: Set<String>
 
     init(interesting: Set<String>) { self.interesting = interesting }
 
-    static func parse(_ data: Data, interesting: Set<String>) -> [Element] {
+    private static let maxNesting = 64
+
+    static func parse(_ data: Data, interesting: Set<String>) throws -> [Element] {
         let collector = XMLTextCollector(interesting: interesting)
         let parser = XMLParser(data: data)
         parser.delegate = collector
         parser.parse()
+        // every level keeps a copy of the text inside it: deep nesting would fill the memory
+        if collector.isTooDeep { throw ConversionError("The document is nested too deeply") }
         return collector.elements
     }
 
     private static func local(_ name: String) -> String { name.split(separator: ":").last.map(String.init) ?? name }
 
-    func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
-                attributes: [String: String]) {
+    func parser(
+        _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+        attributes: [String: String]
+    ) {
         guard interesting.contains(Self.local(name)) else { return }
+        guard open.count < Self.maxNesting else {
+            isTooDeep = true
+            return parser.abortParsing()
+        }
         elements.append(Element(name: Self.local(name), attributes: attributes, text: ""))
         open.append(elements.count - 1)
     }
@@ -68,6 +93,6 @@ final class XMLTextCollector: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
-        if interesting.contains(Self.local(name)) { open.removeLast() }
+        if interesting.contains(Self.local(name)) { _ = open.popLast() }
     }
 }

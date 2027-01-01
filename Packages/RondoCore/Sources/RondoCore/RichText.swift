@@ -17,6 +17,22 @@ public enum RichText {
     // MARK: Reading
 
     public static func read(_ url: URL) throws -> NSAttributedString {
+        let text = NSMutableAttributedString(attributedString: try readRaw(url))
+        // a "javascript:" link would run wherever the exported HTML is published
+        text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let value, !isSafeLink("\(value)") else { return }
+            text.removeAttribute(.link, range: range)
+        }
+        return text
+    }
+
+    /// Web, mail and phone links, and links without a scheme.
+    static func isSafeLink(_ link: String) -> Bool {
+        guard let colon = link.firstIndex(of: ":"), !link[..<colon].contains(where: { "/?#".contains($0) }) else { return true }
+        return ["http", "https", "mailto", "tel", "ftp", "file"].contains(link[..<colon].lowercased())
+    }
+
+    private static func readRaw(_ url: URL) throws -> NSAttributedString {
         switch canonicalExtension(of: url) {
         case "txt": return plain(try readPlainText(url))
         case "md": return try fromHTML(Markdown.html(try readPlainText(url)))
@@ -51,9 +67,10 @@ public enum RichText {
     static func viaTextutil(_ url: URL) throws -> NSAttributedString {
         try TempDir.with { dir in
             let rtf = dir.appendingPathComponent("out.rtf")
-            try Shell.run("/usr/bin/textutil", ["-convert", "rtf", "-output", rtf.path, url.path])
-            return try NSAttributedString(url: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf],
-                                          documentAttributes: nil)
+            try Shell.run("/usr/bin/textutil", ["-noload", "-convert", "rtf", "-output", rtf.path, url.path])
+            return try NSAttributedString(
+                url: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf],
+                documentAttributes: nil)
         }
     }
 
@@ -82,8 +99,9 @@ public enum RichText {
         case "pdf": try writePDF(text, to: url)
         case "epub": try EPUB.write(blocks(text), title: title, to: url)
         case "rtf":
-            let data = try text.data(from: NSRange(location: 0, length: text.length),
-                                     documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+            let data = try text.data(
+                from: NSRange(location: 0, length: text.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
             try data.write(to: url)
         case "pages":
             try TempDir.with { dir in
@@ -91,7 +109,7 @@ public enum RichText {
                 try write(text, to: docx, ext: "docx", title: title)
                 try AppleApps.saveNative(docx, to: url, app: .pages)
             }
-        default: // docx, html, odt, doc
+        default:  // docx, html, odt, doc
             try TempDir.with { dir in
                 let rtf = dir.appendingPathComponent("in.rtf")
                 try write(text, to: rtf, ext: "rtf", title: title)

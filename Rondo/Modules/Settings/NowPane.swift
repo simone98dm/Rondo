@@ -1,13 +1,19 @@
 import SwiftUI
 
-struct MenuBarPane: View {
+/// What the menu bar shows, plus the options behind the Now tab's power controls.
+struct NowPane: View {
     @Environment(AppSettings.self) private var settings
     @Environment(SystemMonitorService.self) private var monitor
+    @Environment(PreventSleepService.self) private var preventSleep
+    @Environment(KeyboardCleaningService.self) private var keyboardCleaning
 
     var body: some View {
         @Bindable var settings = settings
+        @Bindable var monitor = monitor
+        @Bindable var preventSleep = preventSleep
+        @Bindable var keyboardCleaning = keyboardCleaning
         Form {
-            Section("Preview") {
+            Section("Menu bar") {
                 StatusPreview(settings: settings, snapshot: monitor.snapshot)
             }
 
@@ -26,7 +32,7 @@ struct MenuBarPane: View {
                 Text("Drag to change the order.")
             }
 
-            Section("Appearance") {
+            Section {
                 Picker("Style", selection: $settings.statusStyle) {
                     ForEach(StatusStyle.allCases) { Text($0.title).tag($0) }
                 }
@@ -36,6 +42,37 @@ struct MenuBarPane: View {
                     Text("Shows a stat in orange above 65 % and red above 85 %.")
                 }
                 .accessibilityLabel("Highlight high usage")
+                Picker("Update stats every", selection: $monitor.interval) {
+                    ForEach(SystemMonitorService.intervals, id: \.self) { Text("\(Int($0)) s").tag($0) }
+                }
+                .accessibilityLabel("Update stats every")
+            } footer: {
+                Text("Process lists and sensors are only read while the popover or System Monitor window is open.")
+            }
+
+            Section {
+                Picker("Keep awake", selection: $preventSleep.keepsDisplayAwake) {
+                    Text("Mac and display").tag(true)
+                    Text("Mac only (display may sleep)").tag(false)
+                }
+                .accessibilityLabel("Keep awake")
+            } header: {
+                Text("Stay awake")
+            } footer: {
+                Text("Choose how long in the popover. It always turns off when Rondo quits.")
+            }
+
+            Section {
+                Picker("Turn the keyboard back on after", selection: $keyboardCleaning.autoExitSeconds) {
+                    ForEach(KeyboardCleaningService.autoExitChoices, id: \.self) { seconds in
+                        Text(seconds < 60 ? "\(seconds) seconds" : "\(seconds / 60) minute\(seconds == 60 ? "" : "s")").tag(seconds)
+                    }
+                }
+                .accessibilityLabel("Turn the keyboard back on after")
+            } header: {
+                Text("Keyboard cleaning")
+            } footer: {
+                Text("While it's locked, every key is ignored until you click Done.")
             }
         }
         .formStyle(.grouped)
@@ -53,8 +90,9 @@ private struct StatusPreview: View {
             preview(.darkAqua, background: Color(white: 0.16))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(StatusBarFormatter.accessibilityLabel(
-            for: StatusBarFormatter.segments(for: snapshot, metrics: settings.visibleMetrics)))
+        .accessibilityLabel(
+            StatusBarFormatter.accessibilityLabel(
+                for: StatusBarFormatter.segments(for: snapshot, metrics: settings.visibleMetrics)))
     }
 
     private func preview(_ name: NSAppearance.Name, background: Color) -> some View {

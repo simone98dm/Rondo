@@ -16,7 +16,7 @@ final class SettingsUITests: XCTestCase {
         let app = launch()
         let window = app.windows["settings"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        for title in ["General", "Menu Bar", "Window Manager", "Window Switcher", "Disk Clean", "Power & Keyboard", "About & Help"] {
+        for title in ["General", "Now", "Windows", "Files", "Setup"] {
             let row = window.outlines.staticTexts[title]
             XCTAssertTrue(row.exists, "missing sidebar entry \(title)")
             row.click()
@@ -31,12 +31,12 @@ final class SettingsUITests: XCTestCase {
         let search = window.searchFields.firstMatch
         search.click()
         search.typeText("thumbnails")
-        XCTAssertTrue(window.outlines.staticTexts["Window Switcher"].waitForExistence(timeout: 3))
-        XCTAssertFalse(window.outlines.staticTexts["Menu Bar"].exists)
+        XCTAssertTrue(window.outlines.staticTexts["Windows"].waitForExistence(timeout: 3))
+        XCTAssertFalse(window.outlines.staticTexts["Files"].exists)
     }
 
     func testMenuBarToggleChangesState() {
-        let app = launch(pane: "menuBar")
+        let app = launch(pane: "now")
         let window = app.windows["settings"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         let cpu = window.checkBoxes["CPU usage"]
@@ -56,7 +56,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         XCTAssertTrue(settings.outlines.staticTexts["General"].exists)
         // the empty SwiftUI Settings scene must not open alongside it
-        XCTAssertEqual(app.windows.matching(NSPredicate(format: "identifier != 'settings' AND identifier != 'about'")).count, 0,
-                       app.debugDescription)
+        XCTAssertEqual(
+            app.windows.matching(NSPredicate(format: "identifier != 'settings' AND identifier != 'about'")).count, 0,
+            app.debugDescription)
     }
 }

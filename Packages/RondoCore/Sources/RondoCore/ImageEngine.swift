@@ -17,6 +17,8 @@ public enum ImageEngine {
     static let lossy: Set<String> = ["jpg", "heic", "avif", "webp"]
     static let opaque: Set<String> = ["jpg", "bmp"]
 
+    private static let maxPixels = 500e6
+
     // MARK: Loading
 
     /// Loads the first frame with EXIF orientation applied.
@@ -30,19 +32,25 @@ public enum ImageEngine {
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
         let w = props[kCGImagePropertyPixelWidth] as? Int ?? 0
         let h = props[kCGImagePropertyPixelHeight] as? Int ?? 0
+        // the size comes from the file: a tiny file can declare an image that fills the memory
+        guard Double(w) * Double(h) <= maxPixels else { throw ConversionError("\(url.lastPathComponent) is too large (over 500 megapixels)") }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: max(w, h, 1),
         ]
         if let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-            ?? CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
+        {
             return image
         }
         throw ConversionError("Can't decode image \(url.lastPathComponent)")
     }
 
     static func loadSVG(_ url: URL) throws -> CGImage {
+        guard !SVGReferences.hasExternalReference(try Data(contentsOf: url)) else {
+            throw ConversionError("This SVG is damaged or links to other files, which Rondo doesn't open")
+        }
         if let image = NSImage(contentsOf: url), image.size.width > 0 {
             let scale = max(1, 2048 / max(image.size.width, image.size.height))
             let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -70,8 +78,10 @@ public enum ImageEngine {
     // MARK: Writing
 
     /// Writes `image` as `ext`. `metadata` is copied when provided (orientation is reset, pixels are already upright).
-    public static func write(_ image: CGImage, to url: URL, ext: String, quality: Double = 0.85,
-                             metadata: [CFString: Any]? = nil) throws {
+    public static func write(
+        _ image: CGImage, to url: URL, ext: String, quality: Double = 0.85,
+        metadata: [CFString: Any]? = nil
+    ) throws {
         if ext == "webp" { return try writeWebP(image, to: url, quality: quality) }
         guard let uti = utis[ext] else { throw ConversionError("Unsupported image output \(ext)") }
         let pixels = opaque.contains(ext) ? flatten(image) : image
@@ -107,8 +117,9 @@ public enum ImageEngine {
     }
 
     public static func context(width: Int, height: Int) -> CGContext? {
-        CGContext(data: nil, width: max(width, 1), height: max(height, 1), bitsPerComponent: 8, bytesPerRow: 0,
-                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        CGContext(
+            data: nil, width: max(width, 1), height: max(height, 1), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
 
     public static func resized(_ image: CGImage, width: Int, height: Int) -> CGImage {
